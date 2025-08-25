@@ -20,8 +20,9 @@ struct LoginView: View {
                 Spacer()
                 
                 Text("NOCTUNE")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
+                    .font(.system(size: UIScreen.main.bounds.width * 0.15))
+                    .fontWeight(.medium)
+                    .fontDesign(.serif)
                     .foregroundColor(Color.noctuneOnLanding)
                     .padding()
                 
@@ -36,7 +37,7 @@ struct LoginView: View {
                         .background(Color.noctuneAccent)
                         .foregroundColor(.noctuneOnAccent)
                         .cornerRadius(30)
-                        .padding(.horizontal)
+                        .padding(.horizontal, 60)
                         .fontWeight(.semibold)
                 }
 

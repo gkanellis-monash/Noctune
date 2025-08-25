@@ -63,13 +63,16 @@ struct SplashBackground: View {
     private let bottomEndY: CGFloat = 0.85
     private let bottomControl1 = CGPoint(x: 0.2, y: 0.9)
     private let bottomControl2 = CGPoint(x: 0.6, y: 0.7)
+    
+    // MARK: - Animation State
+    @State private var waveBob: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.noctunePrimaryBackground
                 .ignoresSafeArea()
 
-            // Tertiary wave — sits furthest back
+            // Back wave
             WaveShape(
                 startY: topStartY,
                 endY: topEndY,
@@ -79,8 +82,10 @@ struct SplashBackground: View {
             .fill(Color.noctuneTertiaryBackground)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, -100)
+            .offset(y: waveBob * 0.5) // gentle bobbing
+            .animation(.easeInOut(duration: 3).repeatForever(autoreverses: true), value: waveBob)
 
-            // Secondary wave — now in front + raised slightly
+            // Front wave
             WaveShape(
                 startY: bottomStartY,
                 endY: bottomEndY,
@@ -90,6 +95,11 @@ struct SplashBackground: View {
             .fill(Color.noctuneSecondaryBackground)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, -100)
+            .offset(y: -waveBob) // bob in opposite direction
+            .animation(.easeInOut(duration: 3).repeatForever(autoreverses: true), value: waveBob)
+        }
+        .onAppear {
+            waveBob = 10 // tweak for more or less vertical movement
         }
     }
 }
