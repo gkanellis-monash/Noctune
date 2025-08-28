@@ -39,17 +39,13 @@ struct LoginView: View {
                         .cornerRadius(30)
                         .padding(.horizontal, 60)
                         .fontWeight(.semibold)
+                        .shadow(color: Color.noctuneOnLanding.opacity(0.4), radius: 9, x: 0, y: 4,)
                 }
-
-                
                 Spacer()
             }
+            .padding()
         }
-        VStack {
-
-
-        }
-        .padding()
+        
         
     }
 }
