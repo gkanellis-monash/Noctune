@@ -6,6 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		466B08192E6325CB00BC9825 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 466B08182E6325CB00BC9825 /* FirebaseAuth */; };
+		466B081B2E6325CB00BC9825 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 466B081A2E6325CB00BC9825 /* FirebaseCore */; };
+		466B081D2E6325CB00BC9825 /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = 466B081C2E6325CB00BC9825 /* FirebaseDatabase */; };
+		466B081F2E6325CB00BC9825 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 466B081E2E6325CB00BC9825 /* FirebaseFirestore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		4605E6EF2E5C8457003C178D /* Noctune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Noctune.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +30,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				466B081D2E6325CB00BC9825 /* FirebaseDatabase in Frameworks */,
+				466B081F2E6325CB00BC9825 /* FirebaseFirestore in Frameworks */,
+				466B081B2E6325CB00BC9825 /* FirebaseCore in Frameworks */,
+				466B08192E6325CB00BC9825 /* FirebaseAuth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +76,10 @@
 			);
 			name = Noctune;
 			packageProductDependencies = (
+				466B08182E6325CB00BC9825 /* FirebaseAuth */,
+				466B081A2E6325CB00BC9825 /* FirebaseCore */,
+				466B081C2E6325CB00BC9825 /* FirebaseDatabase */,
+				466B081E2E6325CB00BC9825 /* FirebaseFirestore */,
 			);
 			productName = Noctune;
 			productReference = 4605E6EF2E5C8457003C178D /* Noctune.app */;
@@ -94,6 +109,9 @@
 			);
 			mainGroup = 4605E6E62E5C8457003C178D;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				466B08172E6325CB00BC9825 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4605E6F02E5C8457003C178D /* Products */;
 			projectDirPath = "";
@@ -249,13 +267,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
+				INFOPLIST_KEY_UILaunchStoryboardName = "Launch Screen";
+				INFOPLIST_KEY_UIStatusBarStyle = "";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -276,13 +298,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
+				INFOPLIST_KEY_UILaunchStoryboardName = "Launch Screen";
+				INFOPLIST_KEY_UIStatusBarStyle = "";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -320,6 +346,40 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		466B08172E6325CB00BC9825 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		466B08182E6325CB00BC9825 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 466B08172E6325CB00BC9825 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		466B081A2E6325CB00BC9825 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 466B08172E6325CB00BC9825 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		466B081C2E6325CB00BC9825 /* FirebaseDatabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 466B08172E6325CB00BC9825 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseDatabase;
+		};
+		466B081E2E6325CB00BC9825 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 466B08172E6325CB00BC9825 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 4605E6E72E5C8457003C178D /* Project object */;
 }

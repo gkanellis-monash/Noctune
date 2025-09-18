@@ -32,3 +32,4 @@ extension Color {
     static let noctuneOnTertiary = Color("OnTertiary")
     static let noctuneTitle = Color("Title")
 }
+

@@ -8,37 +8,31 @@
 import SwiftUI
 
 // MARK: - Reusable Instrument Card View
+
+
 struct InstrumentCard: View {
-    let instrument: MyInstrumentsView.Instrument
+    let instrument: Instrument
 
     var body: some View {
-        HStack(spacing: 16) {
-            Image(systemName: instrument.iconName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 40, height: 40)
-                .foregroundColor(.noctuneAccent)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(instrument.name)
-                    .font(.headline)
-                    .foregroundColor(.noctuneOnSurface)
-
-                Text("Goal: \(instrument.practiceGoal)")
-                    .font(.subheadline)
-                    .foregroundColor(.noctuneOnTertiary)
+        VStack (spacing: 8) {
+            VStack {
+                Image(systemName: instrument.iconName)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundColor(.noctuneOnAccent)
+                .padding(15)
+                
             }
-            Spacer()
+            .frame(width: 100, height: 100)
+            .background(Color.noctuneAccent)
+            .cornerRadius(20)
             
+            Text(instrument.name)
+                .font(.caption)
+                .fontWeight(.semibold)
+                .foregroundColor(.noctuneOnLanding)
             
         }
-        .padding()
-        .background(Color.noctuneSurface)
-        .cornerRadius(20)
-//        .shadow(color: Color.black.opacity(0.05), radius: 4, y: 2)
-//
-//        .padding(.horizontal, 100)
-//        .padding(.vertical)
     }
     
 }

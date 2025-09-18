@@ -1,0 +1,134 @@
+//
+//  MyInstrumentsView.swift
+//  Noctune
+//
+//  Created by Georgia Kanellis on 25/8/2025.
+//
+
+
+import SwiftUI
+
+struct MyInstrumentsView: View {
+    var namespace: Namespace.ID
+    @State private var showingAddInstrument = false
+    @StateObject private var dataManager = InstrumentDataManager.shared
+    
+    let instruments: [Instrument] = []
+    
+    // 3-column grid layout
+    let columns = [
+        GridItem(.flexible()),
+        GridItem(.flexible()),
+        GridItem(.flexible())
+    ]
+    
+    var body: some View {
+        NavigationView {
+            ZStack {
+                WaveBackground()
+                
+                
+                ScrollView {
+                    if dataManager.instruments.isEmpty {
+                        // Empty state when no instruments saved
+                        VStack(spacing: 20) {
+                            Image(systemName: "music.note")
+                                .font(.system(size: 50))
+                                .foregroundColor(.noctuneOnSurface.opacity(0.5))
+                            
+                            Text("No instruments yet")
+                                .font(.title2)
+                                .fontWeight(.medium)
+                                .foregroundColor(.noctuneOnSurface)
+                            
+                            Text("Add your first instrument to get started")
+                                .font(.body)
+                                .foregroundColor(.noctuneOnSurface.opacity(0.7))
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(.top, 100)
+                    } else {
+                        // Show saved instruments
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            ForEach(dataManager.instruments) { instrument in
+                                InstrumentCardWithMenu(
+                                    instrument: instrument,
+                                    onDelete: { dataManager.deleteInstrument(instrument) }
+                                )
+                            }
+                            .padding()
+                        }
+                        .padding()
+                    }
+                }
+                .navigationTitle("My Instruments")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button(action: {
+                            showingAddInstrument = true
+                        }) {
+                            Image(systemName: "plus")
+                                .foregroundColor(.noctuneOnInfo)
+                        }
+                    }
+                }
+                .background(Color.clear)
+                .scrollContentBackground(.hidden)
+                .background(Color.clear)
+                .sheet(isPresented: $showingAddInstrument) {
+                    AddInstrumentView()
+                }
+            }
+        }
+    }
+    
+}
+
+
+// MARK: - Instrument Card with Menu
+struct InstrumentCardWithMenu: View {
+    let instrument: Instrument
+    let onDelete: () -> Void
+    @State private var showingDeleteAlert = false
+    
+    var body: some View {
+        NavigationLink(destination: InstrumentDetailView(instrument: instrument)) {
+            InstrumentCard(instrument: instrument)
+        }
+        .contextMenu {
+            Button("Delete", role: .destructive) {
+                showingDeleteAlert = true
+            }
+        }
+        .alert("Delete Instrument", isPresented: $showingDeleteAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
+                onDelete()
+            }
+        } message: {
+            Text("Are you sure you want to delete \(instrument.name)? This action cannot be undone.")
+        }
+    }
+}
+
+
+
+struct MyInstrumentsView_Previews: PreviewProvider {
+    @Namespace static var previewNamespace
+
+    static var previews: some View {
+        MyInstrumentsView(namespace: previewNamespace)
+    }
+}
+
+
+
+// MARK: - Placeholder for Instrument Detail View
+struct InstrumentDetailView: View {
+    let instrument: Instrument
+
+    var body: some View {
+        Text("Details for \(instrument.name)")
+    }
+}

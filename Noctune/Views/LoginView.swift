@@ -1,5 +1,5 @@
 //
-//  ContentView.swift
+//  LoginView.swift
 //  Noctune
 //
 //  Created by Georgia Kanellis on 25/8/2025.
@@ -10,6 +10,7 @@ import SwiftUI
 struct LoginView: View {
     @Binding var isLoggedIn: Bool
     @State private var phase = false
+    var namespace: Namespace.ID
 
     
     var body: some View {
@@ -51,8 +52,10 @@ struct LoginView: View {
 }
 
 struct LoginView_Previews: PreviewProvider {
+    @Namespace static var previewNamespace
+    
     static var previews: some View {
-        LoginView(isLoggedIn: .constant(false))
+        LoginView(isLoggedIn: .constant(false), namespace: previewNamespace)
     }
 }
 
