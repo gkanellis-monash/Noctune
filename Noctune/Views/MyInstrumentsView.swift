@@ -8,6 +8,7 @@
 
 import SwiftUI
 
+// MARK: - View
 struct MyInstrumentsView: View {
     var namespace: Namespace.ID
     @State private var showingAddInstrument = false
@@ -34,7 +35,7 @@ struct MyInstrumentsView: View {
                         VStack(spacing: 20) {
                             Image(systemName: "music.note")
                                 .font(.system(size: 50))
-                                .foregroundColor(.noctuneOnSurface.opacity(0.5))
+                                .foregroundColor(.noctuneOnSurface)
                             
                             Text("No instruments yet")
                                 .font(.title2)
@@ -52,6 +53,7 @@ struct MyInstrumentsView: View {
                         LazyVGrid(columns: columns, spacing: 16) {
                             ForEach(dataManager.instruments) { instrument in
                                 InstrumentCardWithMenu(
+                                    namespace: namespace,
                                     instrument: instrument,
                                     onDelete: { dataManager.deleteInstrument(instrument) }
                                 )
@@ -88,12 +90,13 @@ struct MyInstrumentsView: View {
 
 // MARK: - Instrument Card with Menu
 struct InstrumentCardWithMenu: View {
+    var namespace: Namespace.ID
     let instrument: Instrument
     let onDelete: () -> Void
     @State private var showingDeleteAlert = false
     
     var body: some View {
-        NavigationLink(destination: InstrumentDetailView(instrument: instrument)) {
+        NavigationLink(destination: MainTabView(namespace: namespace, instrument: instrument)) {
             InstrumentCard(instrument: instrument)
         }
         .contextMenu {
@@ -126,6 +129,7 @@ struct MyInstrumentsView_Previews: PreviewProvider {
 
 // MARK: - Placeholder for Instrument Detail View
 struct InstrumentDetailView: View {
+    var namespace: Namespace.ID
     let instrument: Instrument
 
     var body: some View {

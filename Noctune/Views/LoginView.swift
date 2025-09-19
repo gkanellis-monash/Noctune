@@ -7,12 +7,12 @@
 
 import SwiftUI
 
+// MARK: - View
 struct LoginView: View {
     @Binding var isLoggedIn: Bool
     @State private var phase = false
     var namespace: Namespace.ID
 
-    
     var body: some View {
         ZStack {
             SplashBackground()

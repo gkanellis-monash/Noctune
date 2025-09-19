@@ -7,9 +7,11 @@
 
 import SwiftUI
 
+// MARK: - View
 struct ProfileView: View {
     var namespace: Namespace.ID
-    
+    let instrument: Instrument
+
     var body: some View {
         NavigationView {
             ZStack {
@@ -39,6 +41,6 @@ struct ProfileView_Previews: PreviewProvider {
     @Namespace static var previewNamespace
     
     static var previews: some View {
-        ProfileView(namespace: previewNamespace)
+        ProfileView(namespace: previewNamespace, instrument: Instrument(name: "Piano", iconName: "pianokeys"))
     }
 }

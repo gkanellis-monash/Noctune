@@ -8,8 +8,10 @@
 
 import SwiftUI
 
+// MARK: - View
 struct RecordView: View {
     var namespace: Namespace.ID
+    let instrument: Instrument
     
     var body: some View {
         NavigationView {
@@ -38,8 +40,9 @@ struct RecordView: View {
 
 struct RecordView_Previews: PreviewProvider {
     @Namespace static var previewNamespace
+    let instrument: Instrument
     
     static var previews: some View {
-        RecordView(namespace: previewNamespace)
+        RecordView(namespace: previewNamespace, instrument: Instrument(name: "Piano", iconName: "pianokeys"))
     }
 }

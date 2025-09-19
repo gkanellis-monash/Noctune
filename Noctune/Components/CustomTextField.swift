@@ -14,7 +14,7 @@ struct CustomTextField: View {
     let keyboardType: UIKeyboardType
     let onCommit: (() -> Void)?
     
-    // Default initializer with most common settings
+    // Default with most common settings
     init(
         title: String? = nil,
         placeholder: String,

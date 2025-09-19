@@ -7,12 +7,13 @@
 
 import SwiftUI
 
+// MARK: - Tab icons enum
 enum TabItem: String, CaseIterable {
     case home = "Home"
     case record = "Record"
     case profile = "Profile"
     
-    //  Icon name when tab is not selected
+    // Icon name when tab is not selected
     var iconName: String {
         switch self {
         case .home:
@@ -55,7 +56,7 @@ struct TabItemView: View {
     }
 }
 
-
+// MARK: - UI setup
 private func setupUI() {
     let appearance = UITabBarAppearance()
     
@@ -82,32 +83,56 @@ private func setupUI() {
 }
 
 
+
+// MARK: - View
 struct MainTabView: View {
     @State private var selectedTab: TabItem = .home
     var namespace: Namespace.ID
+    let instrument: Instrument
+    
+    private var navigationTitle: String {
+        switch selectedTab {
+        case .home:
+            return "My \(instrument.name) Pieces"
+        case .record:
+            return "Record for \(instrument.name)"
+        case .profile:
+            return "Profile"
+        }
+    }
     
     var body: some View {
         TabView(selection: $selectedTab) {
             // MARK: - Home Tab (My Pieces)
-            MyPiecesView(namespace: namespace)
+            MyPiecesView(namespace: namespace, instrument: instrument)
                 .tabItem {
                     TabItemView(item: .home, isSelected: selectedTab == .home)
                 }
                 .tag(TabItem.home)
             
             // MARK: - Record Tab
-            RecordView(namespace: namespace)
+            RecordView(namespace: namespace, instrument: instrument)
                 .tabItem {
                     TabItemView(item: .record, isSelected: selectedTab == .record)
                 }
                 .tag(TabItem.record)
             
             // MARK: - Profile Tab
-            ProfileView(namespace: namespace)
+            ProfileView(namespace: namespace, instrument: instrument)
                 .tabItem {
                     TabItemView(item: .profile, isSelected: selectedTab == .profile)
                 }
                 .tag(TabItem.profile)
+        }
+        .navigationTitle(navigationTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                NavigationLink(destination: AllPiecesView(instrument: instrument, namespace: namespace)) {
+                    Image(systemName: "plus")
+                        .foregroundColor(.noctuneOnInfo)
+                }
+            }
         }
         .onAppear {
             setupUI()
@@ -119,6 +144,6 @@ struct MainTabViewPreviews: PreviewProvider {
     @Namespace static var previewNamespace
     
     static var previews: some View {
-        MainTabView(namespace: previewNamespace)
+        MainTabView(namespace: previewNamespace, instrument: Instrument(name: "Piano", iconName: "pianokeys"))
     }
 }

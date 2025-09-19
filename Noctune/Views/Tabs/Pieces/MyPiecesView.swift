@@ -7,18 +7,12 @@
 
 import SwiftUI
 
-//
-//  MyPiecesView.swift
-//  Noctune
-//
-//  Created by Georgia Kanellis on 30/8/2025.
-//
-
-import SwiftUI
-
+// MARK: - View
 struct MyPiecesView: View {
     var namespace: Namespace.ID
     @State private var showingAddPiece = false
+    @StateObject private var pieceDataManager = MusicPieceDataManager.shared
+    let instrument: Instrument
     
     // Sample pieces for now - will connect to Firebase later
     let samplePieces = [
@@ -35,8 +29,13 @@ struct MyPiecesView: View {
         "custom"
     ]
     
+    
+    private var instrumentPieces: [MusicPiece] {
+        pieceDataManager.pieces.filter { $0.instrumentId == instrument.id }
+    }
+    
+    
     var body: some View {
-        NavigationView {
             ZStack {
                 WaveBackground()
                 
@@ -63,54 +62,24 @@ struct MyPiecesView: View {
                             .padding(.top, 100)
                         } else {
                             // Show pieces
-                            ForEach(samplePieces, id: \.self) { piece in
-                                PieceRow(title: piece)
+                            ForEach(instrumentPieces) { piece in
+                                MusicPieceTableCell(title: piece.title)
                             }
                         }
                     }
                     .padding()
                 }
             }
-            .navigationTitle("My Pieces")
+            .navigationTitle("My \(instrument.name) Pieces")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        showingAddPiece = true
-                    }) {
+                    NavigationLink(destination: AllPiecesView(instrument: instrument, namespace: namespace)) {
                         Image(systemName: "plus")
                             .foregroundColor(.noctuneOnInfo)
                     }
                 }
             }
-        }
-        .sheet(isPresented: $showingAddPiece) {
-            Text("Add Piece View - Coming Soon")
-                .padding()
-        }
-    }
-}
-
-// Simple piece row component
-struct PieceRow: View {
-    let title: String
-    
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(.body)
-                .fontWeight(.medium)
-                .foregroundColor(.noctuneOnSurface)
-            
-            Spacer()
-            
-            Image(systemName: "chevron.right")
-                .foregroundColor(.noctuneOnSurface.opacity(0.4))
-                .font(.caption)
-        }
-        .padding(24)
-        .background(Color.noctuneSurface.opacity(0.9))
-        .cornerRadius(25)
     }
 }
 
@@ -118,6 +87,6 @@ struct MyPiecesView_Previews: PreviewProvider {
     @Namespace static var previewNamespace
     
     static var previews: some View {
-        MyPiecesView(namespace: previewNamespace)
+        MyPiecesView(namespace: previewNamespace, instrument: Instrument(name: "Piano", iconName: "pianokeys"))
     }
 }

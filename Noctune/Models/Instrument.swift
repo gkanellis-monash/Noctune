@@ -11,4 +11,11 @@ struct Instrument: Identifiable, Codable {
     var id = UUID()
     let name: String
     let iconName: String
+    let dateAdded: Date
+    
+    init(name: String, iconName: String) {
+        self.name = name
+        self.iconName = iconName
+        self.dateAdded = Date()
+    }
 }

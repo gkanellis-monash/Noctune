@@ -7,14 +7,14 @@
 
 import SwiftUI
 
-
+// MARK: - View
 struct AddInstrumentView: View {
     @Environment(\.dismiss) var dismiss
     @State private var instrumentName: String = ""
     @State private var selectedIcon: String? = nil
 
-    // will design custom later
-    //default is music note
+    // TODO: design custom icons later
+    // default is music note?
     let iconOptions = [
         "music.note", "pianokeys", "flute", "guitars", "trumpet", "tuningfork", "metronome", "drumsticks", "music.quarternote.3", "guitar", "pianokeys.inverse", "music.note.house", "music.note.list", "waveform", "waveform.path.ecg", "music.mic", "mic.fill", "speaker.wave.3", "airpods", "headphones"
     ]
@@ -96,44 +96,6 @@ struct AddInstrumentView: View {
     }
     
 }
-
-
-// MARK: - Data Manager
-class InstrumentDataManager: ObservableObject {
-    static let shared = InstrumentDataManager()
-    
-    @Published var instruments: [Instrument] = []
-    
-    private let userDefaultsKey = "SavedInstruments"
-    
-    init() {
-        loadInstruments()
-    }
-    
-    func addInstrument(_ instrument: Instrument) {
-        instruments.append(instrument)
-        saveInstruments()
-    }
-    
-    func deleteInstrument(_ instrument: Instrument) {
-        instruments.removeAll { $0.id == instrument.id }
-        saveInstruments()
-    }
-    
-    private func saveInstruments() {
-        if let encoded = try? JSONEncoder().encode(instruments) {
-            UserDefaults.standard.set(encoded, forKey: userDefaultsKey)
-        }
-    }
-    
-    private func loadInstruments() {
-        if let data = UserDefaults.standard.data(forKey: userDefaultsKey),
-           let decoded = try? JSONDecoder().decode([Instrument].self, from: data) {
-            instruments = decoded
-        }
-    }
-}
-
 
 
 struct AddInstrumentsView_Previews: PreviewProvider {

@@ -9,7 +9,6 @@ import SwiftUI
 
 // MARK: - Reusable Instrument Card View
 
-
 struct InstrumentCard: View {
     let instrument: Instrument
 

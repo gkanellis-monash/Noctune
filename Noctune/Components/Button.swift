@@ -37,7 +37,7 @@ struct SecondaryButton: View {
                 .frame(maxWidth: .infinity)
                 .padding()
                 .background(Color.noctuneAccent.opacity(0.2))
-                .cornerRadius(20)
+                .cornerRadius(30)
         }
     }
 }
