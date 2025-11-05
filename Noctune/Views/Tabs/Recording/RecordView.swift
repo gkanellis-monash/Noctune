@@ -33,10 +33,9 @@ struct RecordView: View {
 
     
     // Metronome settings
-    @State private var metronomeBPM: Int = 120
-    @State private var metronomeTimeSignature: String = "4/4"
-    @State private var metronomeEnabled = false
-    
+    @StateObject private var metronome = MetronomeEngine()
+    @State private var pulseScale: CGFloat = 1.0
+
     var body: some View {
         ZStack {
             WaveBackground()
@@ -50,7 +49,7 @@ struct RecordView: View {
                     ToolButton(
                         icon: "metronome",
                         label: "Metronome",
-                        isActive: metronomeEnabled
+                        isActive: metronome.isPlaying
                     ) {
                         showingMetronome = true
                     }
@@ -71,6 +70,14 @@ struct RecordView: View {
                 // MARK: - Record/Pause Button
                 Button(action: toggleRecording) {
                     ZStack {
+                        // Outer glow (stronger on beat 1)
+                        if metronome.isPlaying {
+                            Circle()
+                                .fill(Color.noctuneAccent.opacity(metronome.currentBeat == 1 ? 0.4 : 0.2))
+                                .frame(width: 240, height: 240)
+                                .blur(radius: 20)
+                                .scaleEffect(pulseScale)
+                        }
 
                         
                         Circle()
@@ -142,11 +149,7 @@ struct RecordView: View {
         .navigationTitle("Record")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showingMetronome) {
-            MetronomeModal(
-                bpm: $metronomeBPM,
-                timeSignature: $metronomeTimeSignature,
-                isEnabled: $metronomeEnabled
-            )
+            MetronomeModal(metronome: metronome)
         }
         .sheet(isPresented: $showingTuner) {
             TunerModal()
@@ -223,12 +226,18 @@ struct RecordView: View {
             
 
         }
-        // Re-enable screen auto-lock when leaving
+        
         .onDisappear {
+            // Re-enable screen auto-lock when leaving
             print("📱 RecordView disappeared - re-enabling screen auto-lock")
             UIApplication.shared.isIdleTimerDisabled = false
             
-            // ALWAYS clear preselection when leaving RecordView
+            // Turn off metronome
+            if metronome.isPlaying {
+                metronome.stop()
+            }
+            
+            // clear preselection when leaving RecordView
             recordingContext.clearPreselection()
             print("🧹 Cleared preselection")
         }

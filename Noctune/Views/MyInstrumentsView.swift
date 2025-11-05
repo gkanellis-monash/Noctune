@@ -101,7 +101,7 @@ struct MyInstrumentsView: View {
                 deleteAllInstruments()
             }
         } message: {
-            Text("This will permanently delete ALL \(instrumentManager.instruments.count) instrument\(instrumentManager.instruments.count == 1 ? "" : "s"), their pieces, and all recordings. This action cannot be undone.")
+            Text("This will permanently delete all \(instrumentManager.instruments.count) instrument\(instrumentManager.instruments.count == 1 ? "" : "s"), their pieces, and all recordings. This action cannot be undone.")
         }
     }
     
