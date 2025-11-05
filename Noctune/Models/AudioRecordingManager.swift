@@ -105,7 +105,11 @@ class AudioRecordingManager: NSObject, ObservableObject {
         
         // Configure audio session
         let audioSession = AVAudioSession.sharedInstance()
-        try audioSession.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+        try audioSession.setCategory(
+            .playAndRecord,
+            mode: .default,
+            options: [.mixWithOthers, .allowBluetoothA2DP]
+        )
         try audioSession.setActive(true)
         
         // Create unique filename

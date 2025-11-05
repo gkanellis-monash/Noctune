@@ -11,22 +11,19 @@ import AVFoundation
 
 class MetronomeEngine: ObservableObject {
     
-    // MARK: - Published Properties (UI observes these)
+    // MARK: - Published Properties
     
     @Published var isPlaying = false
     @Published var currentBeat: Int = 0
     
-    /// Current BPM
     @Published var bpm: Int = 120 {
         didSet {
             if isPlaying {
-                // If BPM changes while playing, restart with new tempo
                 restart()
             }
         }
     }
     
-    /// Time signature
     @Published var timeSignature: String = "4/4" {
         didSet {
             if isPlaying {
@@ -35,7 +32,6 @@ class MetronomeEngine: ObservableObject {
         }
     }
     
-    /// Subdivision
     @Published var subdivision: NoteSubdivision = .quarter {
         didSet {
             if isPlaying {
@@ -46,46 +42,40 @@ class MetronomeEngine: ObservableObject {
     
     // MARK: - Private Audio Properties
     
-    /// The audio engine - core of our timing system
     private let engine = AVAudioEngine()
-    
-    /// Player node - plays our click samples
     private let playerNode = AVAudioPlayerNode()
     
-    /// The loaded metronome click sound
-    private var clickBuffer: AVAudioPCMBuffer?
+    private let pitchShifter = AVAudioUnitTimePitch()
     
-    /// Timer for updating UI beat indicator
-    /// Note: This is NOT for audio timing! Just for visual feedback
-    /// Audio timing is handled by AVAudioEngine's sample-accurate scheduling
-    private var beatUpdateTimer: Timer?
+    /// The loaded metronome click sounds
+    private var regularClickBuffer: AVAudioPCMBuffer?  // Normal pitch
+    private var accentClickBuffer: AVAudioPCMBuffer?   // Higher pitch for beat 1
     
-    /// How many beats ahead we schedule (buffer for smooth playback)
+    /// Track whether we're currently recording (affects audio routing)
+    private var isRecording = false
+    
+    /// How many beats ahead we schedule
     private let scheduleAheadCount = 10
     
     /// Track which beat we've scheduled up to
     private var nextBeatToSchedule: Int = 0
     
-    /// Sample rate (usually 44,100 Hz = 44,100 samples per second)
+    /// Sample rate (usually 44,100 Hz)
     private var sampleRate: Double = 44100.0
     
-    // MARK: - 🧮 THEORY: Time Signature Math
-    //
-    // Time signature = "beatsPerMeasure/noteValue"
-    // Example: "4/4" means 4 quarter notes per measure
-    //          "6/8" means 6 eighth notes per measure
-    //
-    // We parse this to know:
-    // 1. How many beats before we repeat (beatsPerMeasure)
-    // 2. Beat 1 is always the "accent" (stronger click)
+    /// Store the audio engine's start time for sync calculations
+    private var audioEngineStartTime: AVAudioTime?
     
-    /// Number of beats per measure (e.g., 4 in "4/4", 3 in "3/4")
+    // Sync timer
+    private var syncTimer: Timer?
+    
+    // MARK: - Time Signature Math
+    
     private var beatsPerMeasure: Int {
         let components = timeSignature.split(separator: "/")
         return Int(components.first ?? "4") ?? 4
     }
-
-    /// How many clicks per beat based on subdivision
+    
     private var clicksPerBeat: Int {
         switch subdivision {
         case .quarter: return 1
@@ -100,37 +90,54 @@ class MetronomeEngine: ObservableObject {
     init() {
         setupAudioEngine()
         loadClickSound()
+        
+        // Listen for recording state changes
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(recordingDidStart),
+            name: NSNotification.Name("RecordingDidStart"),
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(recordingDidStop),
+            name: NSNotification.Name("RecordingDidStop"),
+            object: nil
+        )
     }
     
-    // MARK: - Audio Engine Setup
+    // MARK: - Audio Engine Setup (with Pitch Shifter)
     
     private func setupAudioEngine() {
-        // Attach player node to engine
+        // Attach nodes
         engine.attach(playerNode)
+        engine.attach(pitchShifter)
         
-        // Connect player → mixer → output (standard audio graph)
-        engine.connect(playerNode, to: engine.mainMixerNode, format: nil)
+        // player → pitchShifter → mixer → output
+        // change pitch in real-time
+        engine.connect(playerNode, to: pitchShifter, format: nil)
+        engine.connect(pitchShifter, to: engine.mainMixerNode, format: nil)
         
-        // Get sample rate from output (usually 44,100 Hz)
+        // Set default pitch (no shift)
+        pitchShifter.pitch = 0
+        
         sampleRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         
-        print("🎵 Metronome engine initialized (sample rate: \(sampleRate) Hz)")
+        print("🎵 Metronome engine initialized with pitch shifter (sample rate: \(sampleRate) Hz)")
     }
     
     // MARK: - Audio File Loading
     
     private func loadClickSound() {
-        // TODO: Replace "metronome_click" with your actual filename
         guard let fileURL = Bundle.main.url(forResource: "metronome_click", withExtension: "wav") else {
             print("❌ Metronome click sound not found in bundle")
             return
         }
         
         do {
-            // Load the audio file
             let audioFile = try AVAudioFile(forReading: fileURL)
             
-            // Create a buffer to hold the audio data
+            // Create regular buffer
             guard let buffer = AVAudioPCMBuffer(
                 pcmFormat: audioFile.processingFormat,
                 frameCapacity: AVAudioFrameCount(audioFile.length)
@@ -139,9 +146,11 @@ class MetronomeEngine: ObservableObject {
                 return
             }
             
-            // Read the file into the buffer
             try audioFile.read(into: buffer)
-            clickBuffer = buffer
+            regularClickBuffer = buffer
+            
+            // Create pitch-shifted buffer for accent
+            accentClickBuffer = createPitchShiftedBuffer(from: buffer, pitchShift: 1.2)
             
             print("✅ Loaded metronome click: \(audioFile.length) samples @ \(audioFile.fileFormat.sampleRate) Hz")
             
@@ -149,37 +158,66 @@ class MetronomeEngine: ObservableObject {
             print("❌ Failed to load metronome click: \(error.localizedDescription)")
         }
     }
+
+    // ✅ Helper function to create pitch-shifted buffer
+    private func createPitchShiftedBuffer(from sourceBuffer: AVAudioPCMBuffer, pitchShift: Float) -> AVAudioPCMBuffer? {
+        let format = sourceBuffer.format
+        let sourceFrameCount = sourceBuffer.frameLength
+        
+        guard let newBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: sourceFrameCount) else {
+            return nil
+        }
+        
+        newBuffer.frameLength = sourceFrameCount
+        
+        // Simple resampling for pitch shift
+        for channel in 0..<Int(format.channelCount) {
+            guard let sourceData = sourceBuffer.floatChannelData?[channel],
+                  let destData = newBuffer.floatChannelData?[channel] else {
+                continue
+            }
+            
+            for frame in 0..<Int(sourceFrameCount) {
+                let sourceFrame = Float(frame) * pitchShift
+                let sourceIndex = Int(sourceFrame)
+                
+                if sourceIndex < Int(sourceFrameCount) {
+                    destData[frame] = sourceData[sourceIndex]
+                }
+            }
+        }
+        
+        return newBuffer
+    }
+    // MARK: - 🎮 Playback Controls
     
-    // MARK: - Playback Controls
-    
-    /// Start the metronome
     func start() {
         guard !isPlaying else { return }
-        guard clickBuffer != nil else {
-            print("❌ Cannot start metronome - no click sound loaded")
+        guard regularClickBuffer != nil, accentClickBuffer != nil else {
+            print("❌ Cannot start metronome - no click sounds loaded")
             return
         }
         
-        // Configure audio session for playback only (won't interfere with recording)
+        // Configure audio session
         configureAudioSession()
         
         do {
-            // Prepare and start the engine
             engine.prepare()
             try engine.start()
             
-            // Reset beat counter
+            // Store audio engine start time for sync
+            audioEngineStartTime = AVAudioTime(hostTime: mach_absolute_time())
+            
             nextBeatToSchedule = 0
             currentBeat = 0
+            playerNode.stop()
+            playerNode.reset()
             
-            // Schedule initial batch of clicks
             scheduleNextBeats()
-            
-            // Start player
             playerNode.play()
             
-            // Start UI update timer
-            startBeatUpdateTimer()
+            // Start sync timer (higher frequency for better accuracy)
+            startSyncTimer()
             
             isPlaying = true
             print("▶️ Metronome started at \(bpm) BPM, \(timeSignature)")
@@ -189,25 +227,22 @@ class MetronomeEngine: ObservableObject {
         }
     }
     
-    /// Stop the metronome
     func stop() {
         guard isPlaying else { return }
         
-        // Stop player and engine
         playerNode.stop()
         engine.stop()
         
-        // Stop UI timer
-        beatUpdateTimer?.invalidate()
-        beatUpdateTimer = nil
+        syncTimer?.invalidate()
+        syncTimer = nil
         
         isPlaying = false
         currentBeat = 0
+        audioEngineStartTime = nil
         
         print("⏹️ Metronome stopped")
     }
     
-    /// Toggle metronome on/off
     func toggle() {
         if isPlaying {
             stop()
@@ -216,126 +251,161 @@ class MetronomeEngine: ObservableObject {
         }
     }
     
-    /// Restart with current settings (used when BPM/time sig changes)
     private func restart() {
         let wasPlaying = isPlaying
         stop()
         if wasPlaying {
-            start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                self.start()
+            }
         }
     }
     
-    // MARK: - Click Schedulin
+    // MARK: - Click Scheduling (with Pitch Control)
     
     private func scheduleNextBeats() {
-        guard let buffer = clickBuffer else { return }
-        
-        // Schedule the next batch of clicks
         for _ in 0..<scheduleAheadCount {
-            scheduleNextBeat(buffer: buffer)
+            scheduleNextBeat()
         }
     }
     
-    private func scheduleNextBeat(buffer: AVAudioPCMBuffer) {
-        // Calculate time for this beat
-        let beatInterval = 60.0 / Double(bpm) // Seconds per beat
-        let clickInterval = beatInterval / Double(clicksPerBeat) // Seconds per click
+    private func scheduleNextBeat() {
+        let beatInterval = 60.0 / Double(bpm)
+        let clickInterval = beatInterval / Double(clicksPerBeat)
         
-        // Current click time in seconds
         let clickTime = Double(nextBeatToSchedule) * clickInterval
-        
-        // Convert to sample time (sample-accurate scheduling!)
         let sampleTime = AVAudioFramePosition(clickTime * sampleRate)
         
-        // Determine if this is an accent beat (beat 1 of the measure)
-        // We need to account for subdivisions
+        // Determine which beat we're on (accounting for subdivisions)
         let totalClicksPerMeasure = beatsPerMeasure * clicksPerBeat
         let clickInMeasure = nextBeatToSchedule % totalClicksPerMeasure
-        let isAccent = clickInMeasure == 0
+        let isAccent = (clickInMeasure == 0)
         
+        // Select the correct buffer
+        guard let buffer = isAccent ? accentClickBuffer : regularClickBuffer else { return }
+
+
         // Determine which beat number for UI (1-based)
-        // For subdivisions, only update UI on main beats
-        let beatNumber = (nextBeatToSchedule / clicksPerBeat) % beatsPerMeasure + 1
-        
-        // Schedule the buffer at this exact sample time
         playerNode.scheduleBuffer(
             buffer,
             at: AVAudioTime(sampleTime: sampleTime, atRate: sampleRate),
             options: [],
             completionCallbackType: .dataPlayedBack
         ) { [weak self] _ in
-            // This callback fires when the click actually plays
-            // Schedule one more click to maintain our buffer
             DispatchQueue.main.async {
-                self?.scheduleNextBeat(buffer: buffer)
+                self?.scheduleNextBeat()
             }
         }
         
-        // Adjust volume for accent vs regular beats
-        // Accent (beat 1) is louder
+        playerNode.volume = isAccent ? 1.0 : 0.7
+
         if isAccent {
-            playerNode.volume = 1.0 // Full volume for accent
-        } else {
-            playerNode.volume = 0.7 // Quieter for other beats
+            print("🔔 ACCENT - Beat 1 (click #\(nextBeatToSchedule))")
         }
         
         nextBeatToSchedule += 1
     }
     
-    // MARK: - UI Beat Update Timer
+    // MARK: - Sync Timer
+    // - Query audio engine's current sample position
+    // - Calculate which beat we SHOULD be on based on that
+    // - Update UI to match audio reality (not timer reality)
     
-    private func startBeatUpdateTimer() {
+    private func startSyncTimer() {
+        syncTimer?.invalidate()
+        
+        // Update every 50ms for smooth UI
+        syncTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            self?.updateBeatFromAudioTimeline()
+        }
+    }
+    
+    private func updateBeatFromAudioTimeline() {
+        // Get current audio time from engine
+        guard let nodeTime = playerNode.lastRenderTime,
+              let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else {
+            return
+        }
+        
+        // Calculate elapsed time in seconds based on audio samples
+        let elapsedSamples = Double(playerTime.sampleTime)
+        let elapsedSeconds = elapsedSamples / sampleRate
+        
+        // Calculate which beat we're on
         let beatInterval = 60.0 / Double(bpm)
-        let updateInterval = beatInterval / Double(clicksPerBeat)
+        let clickInterval = beatInterval / Double(clicksPerBeat)
         
-        // Start time for calculating beat positions
-        let startTime = Date()
+        let totalClicks = Int(elapsedSeconds / clickInterval)
+        let totalClicksPerMeasure = beatsPerMeasure * clicksPerBeat
+        let clickInMeasure = totalClicks % totalClicksPerMeasure
         
-        beatUpdateTimer = Timer.scheduledTimer(withTimeInterval: updateInterval, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            
-            // Calculate which beat we should be on based on elapsed time
-            let elapsed = Date().timeIntervalSince(startTime)
-            let totalClicks = Int(elapsed / updateInterval)
-            let clickInMeasure = totalClicks % (self.beatsPerMeasure * self.clicksPerBeat)
-            
-            // Only update on main beats, not subdivisions
-            if clickInMeasure % self.clicksPerBeat == 0 {
-                self.currentBeat = (clickInMeasure / self.clicksPerBeat) % self.beatsPerMeasure + 1
+        // Only update on main beats (not subdivisions)
+        if clickInMeasure % clicksPerBeat == 0 {
+            let newBeat = (clickInMeasure / clicksPerBeat) % beatsPerMeasure + 1
+            if newBeat != currentBeat {
+                currentBeat = newBeat
             }
         }
     }
     
-    // MARK: - Audio Session Configuration
-    //
-    // Configure session so metronome doesn't interfere with recording
-    //
-    // .playAndRecord mode allows:
-    // - Metronome plays through speakers
-    // - Microphone records separately
-    // - Metronome audio is NOT captured by microphone (hardware isolation)
-    //
-    // .mixWithOthers option allows:
-    // - Metronome + recording can happen simultaneously
-    // - Won't interrupt other audio apps
+    // MARK: - Audio Session with Recording Coordination
+
+    // - Use shared category: .playAndRecord (allows both)
+    // - When recording: route metronome to RECEIVER (earpiece) not SPEAKER
+    // - This drastically reduces acoustic coupling
+    // - Add .duckOthers to keep metronome quieter during recording
     
     private func configureAudioSession() {
         let audioSession = AVAudioSession.sharedInstance()
         
         do {
-            // Use playAndRecord so we can play metronome while recording
-            // defaultToSpeaker ensures clicks play through speaker, not earpiece
+            // Always use .playAndRecord to be compatible with recording
+            var options: AVAudioSession.CategoryOptions = [.mixWithOthers]
+            
+            if isRecording {
+                // When recording: use earpiece (quieter, less bleed)
+                // User can still hear it, but mic picks up less
+                print("🎧 Routing metronome to earpiece (recording active)")
+                options.insert(.duckOthers)  // Slightly quieter to prioritize recording
+            } else {
+                // When not recording: use speaker (louder, better for practice)
+                print("🔊 Routing metronome to speaker (no recording)")
+                options.insert(.defaultToSpeaker)
+            }
+            
             try audioSession.setCategory(
                 .playAndRecord,
                 mode: .default,
-                options: [.defaultToSpeaker, .mixWithOthers]
+                options: options
             )
             try audioSession.setActive(true)
             
-            print("🔊 Audio session configured for metronome + recording")
+            print("🔊 Audio session configured: recording=\(isRecording)")
             
         } catch {
             print("❌ Failed to configure audio session: \(error.localizedDescription)")
+        }
+    }
+    
+    // MARK: - Recording State Observers
+    
+    @objc private func recordingDidStart() {
+        print("🎤 Recording started - adjusting metronome routing")
+        isRecording = true
+        
+        // Reconfigure audio to use earpiece
+        if isPlaying {
+            configureAudioSession()
+        }
+    }
+    
+    @objc private func recordingDidStop() {
+        print("🎤 Recording stopped - restoring metronome routing")
+        isRecording = false
+        
+        // Reconfigure audio back to speaker
+        if isPlaying {
+            configureAudioSession()
         }
     }
     
@@ -343,6 +413,7 @@ class MetronomeEngine: ObservableObject {
     
     deinit {
         stop()
+        NotificationCenter.default.removeObserver(self)
         print("🧹 MetronomeEngine cleaned up")
     }
 }
