@@ -12,7 +12,8 @@ struct MyInstrumentsView: View {
     var namespace: Namespace.ID
     @State private var showingAddInstrument = false
     @State private var selectedInstrument: Instrument?
-    @StateObject private var dataManager = InstrumentDataManager.shared
+    @State private var showingShakeDeleteAlert = false
+    @StateObject private var instrumentManager = InstrumentDataManager.shared
     
     let instruments: [Instrument] = []
     
@@ -29,7 +30,7 @@ struct MyInstrumentsView: View {
                 WaveBackground()
                 
                 ScrollView {
-                    if dataManager.instruments.isEmpty {
+                    if instrumentManager.instruments.isEmpty {
                         // Empty state when no instruments saved
                         VStack(spacing: 20) {
                             Image(systemName: "music.note")
@@ -50,13 +51,13 @@ struct MyInstrumentsView: View {
                     } else {
                         // Show saved instruments
                         LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(dataManager.instruments) { instrument in
+                            ForEach(instrumentManager.instruments) { instrument in
                                 InstrumentCardWithMenu(
                                     namespace: namespace,
                                     instrument: instrument,
-                                    onDelete: { dataManager.deleteInstrument(instrument) },
+                                    onDelete: { instrumentManager.deleteInstrument(instrument) },
                                     onSelect: {
-                                        selectedInstrument = instrument  
+                                        selectedInstrument = instrument
                                     }
                                 )
                             }
@@ -88,6 +89,35 @@ struct MyInstrumentsView: View {
         .fullScreenCover(item: $selectedInstrument) { instrument in
             MainTabView(namespace: namespace, instrument: instrument)
         }
+        .onShake {
+            print("🪇 Shaking: Time to delete ALL instruments!")
+            if !instrumentManager.instruments.isEmpty {
+                showingShakeDeleteAlert = true
+            }
+        }
+        .alert("Delete Everything?", isPresented: $showingShakeDeleteAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete All", role: .destructive) {
+                deleteAllInstruments()
+            }
+        } message: {
+            Text("This will permanently delete ALL \(instrumentManager.instruments.count) instrument\(instrumentManager.instruments.count == 1 ? "" : "s"), their pieces, and all recordings. This action cannot be undone.")
+        }
+    }
+    
+    // MARK: - Actions
+    
+    private func deleteAllInstruments() {
+        let instrumentsToDelete = instrumentManager.instruments
+        
+        withAnimation {
+            for instrument in instrumentsToDelete {
+                instrumentManager.deleteInstrument(instrument)
+                print("✅ Deleted instrument: \(instrument.name)")
+            }
+        }
+        
+        print("🗑️ Shake deleted ALL \(instrumentsToDelete.count) instruments")
     }
 }
 
