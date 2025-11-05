@@ -19,6 +19,7 @@ struct MyPiecesView: View {
     // State for delete confirmation
     @State private var itemToDelete: (any DeletableItem)?
     @State private var showingDeleteAlert = false
+    @State private var showingShakeDeleteAlert = false
     
     
     // State for navigation
@@ -123,6 +124,20 @@ struct MyPiecesView: View {
                 Text(item.deleteConfirmationMessage)
             }
         }
+        .onShake {
+            print("🪇 Shaking: Time to delete all pieces in \(instrument.name)")
+            if !instrumentPieces.isEmpty {
+                showingShakeDeleteAlert = true
+            }
+        }
+        .alert("Delete All Pieces?", isPresented: $showingShakeDeleteAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete All", role: .destructive) {
+                deleteAllPieces()
+            }
+        } message: {
+            Text("This will permanently delete all \(instrumentPieces.count) \(instrument.name) piece\(instrumentPieces.count == 1 ? "" : "s") and their recordings. This action cannot be undone.")
+        }
     }
     
     // MARK: - Private Methods
@@ -149,5 +164,17 @@ struct MyPiecesView: View {
         }
         
         itemToDelete = nil
+    }
+    
+    private func deleteAllPieces() {
+        let piecesToDelete = instrumentPieces
+        
+        withAnimation {
+            for piece in piecesToDelete {
+                pieceDataManager.deletePiece(piece)
+            }
+        }
+        
+        print("🗑️ Shake deleted all \(piecesToDelete.count) pieces from \(instrument.name)")
     }
 }

@@ -482,13 +482,20 @@ struct PieceDetailView: View {
     }
     
     private func deleteAllRecordings() {
+        playbackManager.stop()
+        
         let recordingsToDelete = currentPiece.recordings
         
         withAnimation {
             for recording in recordingsToDelete {
-                pieceDataManager.deleteRecording(recording, from: currentPiece)
+                let success = pieceDataManager.deleteRecording(recording, from: currentPiece)
+                
+                if success {
+                    print("✅ Deleted recording: \(recording.title)")
+                } else {
+                    print("❌ Failed to delete recording: \(recording.title)")
+                }
             }
-            
         }
         
         print("🗑️ Shake deleted all \(recordingsToDelete.count) pieces from \(currentPiece.title)")
