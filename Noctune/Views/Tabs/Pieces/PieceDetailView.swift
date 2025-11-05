@@ -3,7 +3,6 @@
 //  Noctune
 //
 //  Created by Georgia Kanellis on 18/9/2025.
-//
 //  Displays detailed information about a music piece and its recordings
 //
 
@@ -27,6 +26,7 @@ struct PieceDetailView: View {
     // Delete confirmation
     @State private var recordingToDelete: Recording?
     @State private var showingDeleteAlert = false
+    @State private var showingShakeDeleteAlert = false
     
     // Get the latest piece data with recordings
     private var currentPiece: MusicPiece {
@@ -228,6 +228,20 @@ struct PieceDetailView: View {
         .onDisappear {
             // Stop playback when leaving the view
             playbackManager.stop()
+        }
+        .onShake {
+            print("🪇 Shaking: Time to delete all recordings in \(currentPiece.title)")
+            if currentPiece.hasRecordings {
+                showingShakeDeleteAlert = true
+            }
+        }
+        .alert("Delete All Recordings?", isPresented: $showingShakeDeleteAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete All", role: .destructive) {
+                deleteAllRecordings()
+            }
+        } message: {
+            Text("This will permanently delete all \(currentPiece.recordings.count) recording\(currentPiece.recordings.count == 1 ? "" : "s") for \(currentPiece.title). This action cannot be undone.")
         }
     }
     
@@ -465,5 +479,18 @@ struct PieceDetailView: View {
         } catch {
             print("❌ Failed to play recording: \(error.localizedDescription)")
         }
+    }
+    
+    private func deleteAllRecordings() {
+        let recordingsToDelete = currentPiece.recordings
+        
+        withAnimation {
+            for recording in recordingsToDelete {
+                pieceDataManager.deleteRecording(recording, from: currentPiece)
+            }
+            
+        }
+        
+        print("🗑️ Shake deleted all \(recordingsToDelete.count) pieces from \(currentPiece.title)")
     }
 }
