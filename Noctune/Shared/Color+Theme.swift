@@ -12,13 +12,15 @@ extension Color {
     static let noctunePrimaryBackground = Color("PrimaryBackground")
     static let noctuneSecondaryBackground = Color("SecondaryBackground")
     static let noctuneTertiaryBackground = Color("TertiaryBackground")
+    static let noctuneButtonBackground = Color("ButtonBackground")
 
     // MARK: - Core Colours
     static let noctuneAccent = Color("Accent")
     static let noctuneDanger = Color("Danger")
-    static let noctunePrimary = Color("Primary")
     static let noctuneSuccess = Color("Success")
     static let noctuneSurface = Color("Surface")
+    static let noctunePrimary = Color("Primary")
+    static let noctuneSecondary = Color("Secondary")
     static let noctuneTertiary = Color("Tertiary")
 
     // MARK: - Text Colours
