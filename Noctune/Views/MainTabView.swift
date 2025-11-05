@@ -4,7 +4,6 @@
 //
 //  Created by Georgia Kanellis on 25/8/2025.
 //
-
 import SwiftUI
 
 // MARK: - Tab icons enum
@@ -13,7 +12,6 @@ enum TabItem: String, CaseIterable {
     case record = "Record"
     case profile = "Profile"
     
-    // Icon name when tab is not selected
     var iconName: String {
         switch self {
         case .home:
@@ -25,7 +23,6 @@ enum TabItem: String, CaseIterable {
         }
     }
     
-    // Icon name when tab is selected
     var selectedIconName: String {
         switch self {
         case .home:
@@ -37,12 +34,10 @@ enum TabItem: String, CaseIterable {
         }
     }
     
-    // Display title for the tab
     var title: String {
         return self.rawValue
     }
 }
-
 
 struct TabItemView: View {
     let item: TabItem
@@ -60,82 +55,90 @@ struct TabItemView: View {
 private func setupUI() {
     let appearance = UITabBarAppearance()
     
-    // Configure background
     appearance.configureWithOpaqueBackground()
     appearance.backgroundColor = UIColor(Color.noctunePrimaryBackground)
     
-    // Configure selected item (orange accent)
     appearance.stackedLayoutAppearance.selected.iconColor = UIColor(Color.noctuneAccent)
     appearance.stackedLayoutAppearance.selected.titleTextAttributes = [
         .foregroundColor: UIColor(Color.noctuneAccent)
     ]
     
-    // Configure unselected item (muted colors)
-    appearance.stackedLayoutAppearance.normal.iconColor = UIColor(Color.noctuneOnSecondary)
+    appearance.stackedLayoutAppearance.normal.iconColor = UIColor(Color.noctuneOnPrimary)
     appearance.stackedLayoutAppearance.normal.titleTextAttributes = [
-        .foregroundColor: UIColor(Color.noctuneOnSecondary)
+        .foregroundColor: UIColor(Color.noctuneOnPrimary)
     ]
         
-    // Apply appearance
     UITabBar.appearance().standardAppearance = appearance
     UITabBar.appearance().scrollEdgeAppearance = appearance
-
 }
-
-
 
 // MARK: - View
 struct MainTabView: View {
     @State private var selectedTab: TabItem = .home
+    @StateObject private var recordingContext = RecordingContext()
+    @State private var homeNavigationID = UUID()
+    
     var namespace: Namespace.ID
     let instrument: Instrument
-    
-    private var navigationTitle: String {
-        switch selectedTab {
-        case .home:
-            return "My \(instrument.name) Pieces"
-        case .record:
-            return "Record for \(instrument.name)"
-        case .profile:
-            return "Profile"
-        }
-    }
     
     var body: some View {
         TabView(selection: $selectedTab) {
             // MARK: - Home Tab (My Pieces)
-            MyPiecesView(namespace: namespace, instrument: instrument)
-                .tabItem {
-                    TabItemView(item: .home, isSelected: selectedTab == .home)
-                }
-                .tag(TabItem.home)
+            NavigationStack {
+                MyPiecesView(
+                    namespace: namespace,
+                    instrument: instrument,
+                    selectedTab: $selectedTab
+                )
+            }
+            
+            .tabItem {
+                TabItemView(item: .home, isSelected: selectedTab == .home)
+            }
+            .tag(TabItem.home)
             
             // MARK: - Record Tab
-            RecordView(namespace: namespace, instrument: instrument)
-                .tabItem {
-                    TabItemView(item: .record, isSelected: selectedTab == .record)
-                }
-                .tag(TabItem.record)
+            NavigationView {
+                RecordView(
+                    namespace: namespace,
+                    instrument: instrument,
+                    preselectedPiece: recordingContext.preselectedPiece
+                )
+            }
+            .tabItem {
+                TabItemView(item: .record, isSelected: selectedTab == .record)
+            }
+            .tag(TabItem.record)
             
             // MARK: - Profile Tab
-            ProfileView(namespace: namespace, instrument: instrument)
-                .tabItem {
-                    TabItemView(item: .profile, isSelected: selectedTab == .profile)
-                }
-                .tag(TabItem.profile)
-        }
-        .navigationTitle(navigationTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink(destination: AllPiecesView(instrument: instrument, namespace: namespace)) {
-                    Image(systemName: "plus")
-                        .foregroundColor(.noctuneOnInfo)
-                }
+            NavigationView {
+                ProfileView(namespace: namespace, instrument: instrument)
             }
+            .tabItem {
+                TabItemView(item: .profile, isSelected: selectedTab == .profile)
+            }
+            .tag(TabItem.profile)
         }
+        .environmentObject(recordingContext)
+        .id(selectedTab)
         .onAppear {
             setupUI()
+        }
+        .onChange(of: selectedTab) { oldTab, newTab in
+            if newTab == .home {
+                homeNavigationID = UUID()
+                print("🏠 Home tapped - navigation stack reset")
+            }
+            
+            // Clear preselection if user manually switches tabs
+            // except when coming from PieceDetail, which sets it just before switching
+            if newTab == .record && recordingContext.preselectedPiece == nil {
+                print("📱 Manually switched to record tab - no preselection")
+            } else if newTab != .record && recordingContext.preselectedPiece != nil {
+                // User switched away from record tab
+                recordingContext.clearPreselection()
+                print("🧹 Switched away from record tab - cleared preselection")
+            }
         }
     }
 }

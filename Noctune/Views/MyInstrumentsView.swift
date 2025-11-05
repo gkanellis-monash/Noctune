@@ -5,13 +5,13 @@
 //  Created by Georgia Kanellis on 25/8/2025.
 //
 
-
 import SwiftUI
 
 // MARK: - View
 struct MyInstrumentsView: View {
     var namespace: Namespace.ID
     @State private var showingAddInstrument = false
+    @State private var selectedInstrument: Instrument?
     @StateObject private var dataManager = InstrumentDataManager.shared
     
     let instruments: [Instrument] = []
@@ -27,7 +27,6 @@ struct MyInstrumentsView: View {
         NavigationView {
             ZStack {
                 WaveBackground()
-                
                 
                 ScrollView {
                     if dataManager.instruments.isEmpty {
@@ -55,7 +54,10 @@ struct MyInstrumentsView: View {
                                 InstrumentCardWithMenu(
                                     namespace: namespace,
                                     instrument: instrument,
-                                    onDelete: { dataManager.deleteInstrument(instrument) }
+                                    onDelete: { dataManager.deleteInstrument(instrument) },
+                                    onSelect: {
+                                        selectedInstrument = instrument  
+                                    }
                                 )
                             }
                             .padding()
@@ -83,22 +85,25 @@ struct MyInstrumentsView: View {
                 }
             }
         }
+        .fullScreenCover(item: $selectedInstrument) { instrument in
+            MainTabView(namespace: namespace, instrument: instrument)
+        }
     }
-    
 }
-
 
 // MARK: - Instrument Card with Menu
 struct InstrumentCardWithMenu: View {
     var namespace: Namespace.ID
     let instrument: Instrument
     let onDelete: () -> Void
+    let onSelect: () -> Void
     @State private var showingDeleteAlert = false
     
     var body: some View {
-        NavigationLink(destination: MainTabView(namespace: namespace, instrument: instrument)) {
+        Button(action: onSelect) {
             InstrumentCard(instrument: instrument)
         }
+        .buttonStyle(.plain)
         .contextMenu {
             Button("Delete", role: .destructive) {
                 showingDeleteAlert = true
@@ -115,8 +120,6 @@ struct InstrumentCardWithMenu: View {
     }
 }
 
-
-
 struct MyInstrumentsView_Previews: PreviewProvider {
     @Namespace static var previewNamespace
 
@@ -124,8 +127,6 @@ struct MyInstrumentsView_Previews: PreviewProvider {
         MyInstrumentsView(namespace: previewNamespace)
     }
 }
-
-
 
 // MARK: - Placeholder for Instrument Detail View
 struct InstrumentDetailView: View {
