@@ -90,9 +90,9 @@ struct GenericTableCell<Item: ListDisplayable>: View {
         .background(
             ZStack {
                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                   .fill(.ultraThinMaterial) // native SwiftUI blur
+                   .fill(.ultraThinMaterial)
                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                   .fill(Color.noctuneSurface.opacity(0.9)) // your color tint
+                   .fill(Color.noctuneSurface.opacity(0.9))
            }
         )
         .contentShape(Rectangle())

@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import AVFoundation
 
 struct PieceDetailView: View {
     let piece: MusicPiece
@@ -161,6 +162,41 @@ struct PieceDetailView: View {
             .scrollContentBackground(.hidden)
             .onAppear {
                 debugRecordings()
+                Task {
+                    try? AVAudioSession.sharedInstance().setCategory(.playback)
+                    try? AVAudioSession.sharedInstance().setActive(true)
+                }
+            }
+            
+            // MARK: - Floating Record Button
+            VStack {
+                Spacer()
+                
+                ZStack {
+                    // Blur layer
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                    
+                    // Fade gradient overlay on top of blur
+                    LinearGradient(
+                        gradient: Gradient(stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: Color.noctuneSecondaryBackground.opacity(0.7), location: 0.4),
+                            .init(color: Color.noctuneSecondaryBackground.opacity(0.9), location: 1.0)
+                        ]),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .frame(height: 160)
+                .mask(
+                    LinearGradient(
+                        gradient: Gradient(colors: [.clear, .black]),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .allowsHitTesting(false)
             }
             
             // MARK: - Floating Record Button
@@ -223,7 +259,7 @@ struct PieceDetailView: View {
             HStack {
                 Image(systemName: "music.note")
                     .foregroundColor(.noctuneAccent)
-                Text(currentPiece.isCustom ? "Custom Piece" : "From Library")
+                Text(currentPiece.isCustom ? " Custom Piece" : " From Library")
                     .font(.subheadline)
                     .foregroundColor(.noctuneOnSurface.opacity(0.7))
             }
@@ -320,8 +356,14 @@ struct PieceDetailView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
-        .background(Color.noctuneSurface.opacity(0.3))
-        .cornerRadius(12)
+        .background(
+            ZStack {
+               RoundedRectangle(cornerRadius: 24, style: .continuous)
+                   .fill(.ultraThinMaterial)
+               RoundedRectangle(cornerRadius: 24, style: .continuous)
+                   .fill(Color.noctuneSurface.opacity(0.6))
+           }
+        )
         .padding(.horizontal)
     }
     
@@ -345,7 +387,7 @@ struct PieceDetailView: View {
             .padding()
             .background(Color.noctuneAccent)
             .cornerRadius(25)
-            .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 4)
+            .shadow(color: Color.noctuneOnLanding.opacity(0.2), radius: 8, x: 0, y: 4)
         }
     }
     
@@ -364,7 +406,6 @@ struct PieceDetailView: View {
             print("📝 Title: \(recording.title)")
             print("📁 File URL: \(recording.fileURL)")
             print("📁 File path: \(recording.fileURL.path)")
-            print("✓ File exists: \(FileManager.default.fileExists(atPath: recording.fileURL.path))")
         }
         
         // List all files in documents directory

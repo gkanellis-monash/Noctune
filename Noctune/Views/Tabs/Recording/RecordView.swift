@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import AVFoundation
 
 struct RecordView: View {
     var namespace: Namespace.ID
@@ -208,11 +209,19 @@ struct RecordView: View {
             print("📱 RecordView appeared - disabling screen auto-lock")
             UIApplication.shared.isIdleTimerDisabled = true
             
+            //  Pre-warm audio recording system
+            Task {
+                try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default)
+                try? AVAudioSession.sharedInstance().setActive(true)
+            }
+            
             // clear preselection after it's been used
             // This ensures it's nil next time unless explicitly set again
             if preselectedPiece != nil {
                 print("🎯 Using preselected piece, will clear after save sheet")
             }
+            
+
         }
         // Re-enable screen auto-lock when leaving
         .onDisappear {

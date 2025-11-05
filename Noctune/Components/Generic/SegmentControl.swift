@@ -27,6 +27,7 @@ struct SegmentedControl<T: Hashable & RawRepresentable>: View where T.RawValue =
                         .foregroundColor(selection == option ? .noctuneOnAccent : .noctuneOnSurface.opacity(0.9))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
+                        .shadow(color: Color.noctuneOnLanding.opacity(0.3), radius: 8, x: 0, y: 4)
                         .background(
                             ZStack {
                                 if selection == option {

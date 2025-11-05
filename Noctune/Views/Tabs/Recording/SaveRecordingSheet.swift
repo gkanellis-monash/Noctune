@@ -47,6 +47,12 @@ struct SaveRecordingSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
+                TextField("", text: .constant(""))
+                    .frame(width: 0, height: 0)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+                
+                
                 // Translucent background color with blur
                 Color.noctunePrimaryBackground
                     .opacity(0.9)
@@ -54,41 +60,33 @@ struct SaveRecordingSheet: View {
                 
                 ScrollView {
                     VStack(spacing: 24) {
-                        // MARK: - Recording Title
-                        VStack(alignment: .leading, spacing: 8) {
+                        // MARK: - Recording Title Section
+                        VStack(alignment: .leading, spacing: 12) {
                             Text("Recording Title")
                                 .font(.headline)
                                 .foregroundColor(.noctuneOnSurface)
                             
                             CustomTextField(
-                                placeholder: "e.g., Morning Practice - Take 3",
+                                placeholder: "Morning Practice - Take 3",
                                 text: $recordingTitle
                             )
+                            
+                            // Duration as subtitle
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock.fill")
+                                    .font(.caption2)
+                                    .foregroundColor(.noctuneAccent)
+                                Text("Duration:")
+                                    .font(.caption)
+                                    .foregroundColor(.noctuneOnSurface.opacity(0.6))
+                                Text(formatTime(recordingDuration))
+                                    .font(.system(.caption, design: .monospaced))
+                                    .fontWeight(.medium)
+                                    .foregroundColor(.noctuneOnSurface)
+                            }
                         }
                         .padding(.horizontal)
                         .padding(.top, 8)
-                        
-                        // MARK: - Duration Display
-                        HStack {
-                            Image(systemName: "clock.fill")
-                                .foregroundColor(.noctuneAccent)
-                            Text("Duration:")
-                                .foregroundColor(.noctuneOnSurface)
-                            Spacer()
-                            Text(formatTime(recordingDuration))
-                                .font(.system(.body, design: .monospaced))
-                                .foregroundColor(.noctuneOnSurface.opacity(0.8))
-                        }
-                        .padding()
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(.ultraThinMaterial)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(Color.noctuneSurface.opacity(0.9))
-                                )
-                        )
-                        .padding(.horizontal)
                         
                         // MARK: - Save Option Picker
                         VStack(alignment: .leading, spacing: 12) {
@@ -131,7 +129,7 @@ struct SaveRecordingSheet: View {
                             .padding()
                             .background(Color.noctuneAccent)
                             .cornerRadius(25)
-                            .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 4)
+                            .shadow(color: Color.noctuneOnLanding.opacity(0.2), radius: 8, x: 0, y: 4)
                         }
                         .disabled(!canSave)
                         .opacity(canSave ? 1.0 : 0.5)
