@@ -41,8 +41,11 @@ struct AddInstrumentView: View {
         NavigationStack {
             ZStack {
                 WaveBackground()
+                    .ignoresSafeArea()
                 
                 VStack(alignment: .leading, spacing: 24) {
+                    
+                    Spacer()
                     
                     VStack(alignment: .leading, spacing: 8) {
                         CustomTextField(
@@ -91,6 +94,19 @@ struct AddInstrumentView: View {
             }
             .navigationTitle("Add Instrument")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .foregroundColor(.noctuneOnSurface)
+                            .padding(8)
+                    }
+                    .foregroundColor(.noctuneOnSurface)
+                }
+            }
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
         
     }

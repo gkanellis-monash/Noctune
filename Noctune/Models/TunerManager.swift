@@ -5,12 +5,6 @@
 //  Created by Georgia Kanellis on 2/11/2025.
 //
 
-//
-//  TunerEngine.swift
-//  Noctune
-//
-//  Pitch detection engine for chromatic tuner
-//
 
 import AVFoundation
 import Accelerate
@@ -41,7 +35,7 @@ class TunerEngine: ObservableObject {
     private var fftSetup: FFTSetup?
     private let log2n = vDSP_Length(12)  // 2^12 = 4096 samples
     
-    // MARK: - Initialization
+    // MARK: - Initialisation
     
     private init() {
         // Singleton pattern - private init
@@ -140,7 +134,7 @@ class TunerEngine: ObservableObject {
             return
         }
         
-        // ⭐ NEW: Apply smoothing
+        // Apply smoothing
         let smoothedFrequency = smoothFrequency(rawFrequency)
         
         // Convert frequency to musical note
@@ -205,10 +199,10 @@ class TunerEngine: ObservableObject {
             processedSamples = Array(samples.prefix(n))
         }
         
-        // STEP 1: Apply Hann window to reduce spectral leakage
+        // Apply Hann window to reduce spectral leakage
         let windowedSamples = applyHannWindow(to: processedSamples)
         
-        // STEP 2: Prepare complex number structure for FFT
+        // Prepare complex number structure for FFT
         var realParts = [Float](repeating: 0, count: halfN)
         var imaginaryParts = [Float](repeating: 0, count: halfN)
         
@@ -219,13 +213,13 @@ class TunerEngine: ObservableObject {
             imaginaryParts[i] = windowedSamples[i * 2 + 1]
         }
         
-        // STEP 3: Create complex buffer for vDSP
+        // Create complex buffer for vDSP
         var complexBuffer = DSPSplitComplex(
             realp: &realParts,
             imagp: &imaginaryParts
         )
         
-        // STEP 4: Perform FFT (in-place)
+        // Perform FFT (in-place)
         vDSP_fft_zrip(
             fftSetup,                    // FFT setup we created in init
             &complexBuffer,              // Input/output buffer
@@ -234,11 +228,11 @@ class TunerEngine: ObservableObject {
             FFTDirection(FFT_FORWARD)    // Forward transform (time → frequency)
         )
         
-        // STEP 5: Convert complex output to magnitudes
+        // Convert complex output to magnitudes
         var magnitudes = [Float](repeating: 0, count: halfN)
         vDSP_zvabs(&complexBuffer, 1, &magnitudes, 1, vDSP_Length(halfN))
         
-        // STEP 6: Scale magnitudes
+        // Scale magnitudes
         // FFT output needs normalization
         var scalingFactor = Float(2.0 / Float(n))
         vDSP_vsmul(magnitudes, 1, &scalingFactor, &magnitudes, 1, vDSP_Length(halfN))

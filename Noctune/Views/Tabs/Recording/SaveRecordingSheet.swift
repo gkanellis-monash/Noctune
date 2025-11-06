@@ -149,8 +149,12 @@ struct SaveRecordingSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button {
                         dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .foregroundColor(.noctuneOnSurface)
+                            .padding(8)
                     }
                     .foregroundColor(.noctuneOnSurface)
                 }
