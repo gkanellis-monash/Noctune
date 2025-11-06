@@ -1,16 +1,20 @@
 //
-//  ToneGenerator.swift
+//  TuningForkManager.swift
 //  Noctune
 //
-//  Generates pure sine wave tones for tuning fork mode
+//  Created by Georgia Kanellis on 7/11/2025.
+//  Manages sine wave tone generation for tuning fork
 //
 
 import AVFoundation
 
-class ToneGenerator {
+class TuningForkManager: ObservableObject {
     
     // MARK: - Singleton
-    static let shared = ToneGenerator()
+    static let shared = TuningForkManager()
+    
+    // MARK: - Published Properties
+    @Published private(set) var isPlaying: Bool = false
     
     // MARK: - Audio Components
     private let audioEngine = AVAudioEngine()
@@ -44,7 +48,7 @@ class ToneGenerator {
         
         audioEngine.prepare()
         
-        print("✅ ToneGenerator: Audio engine configured")
+        print("✅ TuningForkManager: Audio engine configured")
     }
     
     // MARK: - Public Interface
@@ -54,8 +58,20 @@ class ToneGenerator {
         
         do {
             let audioSession = AVAudioSession.sharedInstance()
-            try audioSession.setCategory(.playback, mode: .default)
-            try audioSession.setActive(true)
+            
+            // Check if recording is active
+            let currentCategory = audioSession.category
+            
+            if currentCategory == .playAndRecord {
+                // Recording is active - don't change category, just activate
+                print("🎤 Recording active - using existing .playAndRecord session")
+                try audioSession.setActive(true)
+            } else {
+                // No recording - safe to set .playback
+                try audioSession.setCategory(.playback, mode: .default)
+                try audioSession.setActive(true)
+                print("🔊 Set audio session to .playback for tuning fork")
+            }
             
             if !audioEngine.isRunning {
                 try audioEngine.start()
@@ -63,6 +79,8 @@ class ToneGenerator {
             
             scheduleToneBuffer()
             playerNode.play()
+            
+            updatePublishedProperty(\.isPlaying, to: true)
             
             print("🔊 Playing tone: \(frequency) Hz")
             
@@ -72,6 +90,8 @@ class ToneGenerator {
     }
     
     func updateTone(frequency: Double) {
+        guard isPlaying else { return }
+        
         currentFrequency = frequency
         
         playerNode.stop()
@@ -82,10 +102,29 @@ class ToneGenerator {
     }
     
     func stopTone() {
+        guard isPlaying else { return }
+        
         playerNode.stop()
         audioEngine.stop()
         
-        print("🔇 Tone stopped")
+        updatePublishedProperty(\.isPlaying, to: false)
+        
+        // Only deactivate if we're not recording
+        do {
+            let audioSession = AVAudioSession.sharedInstance()
+            
+            // Check if recording is still active
+            if audioSession.category == .playAndRecord {
+                // Recording is active - don't deactivate, just log
+                print("🔇 Tone stopped (keeping recording session active)")
+            } else {
+                // No recording - safe to deactivate
+                try audioSession.setActive(false, options: .notifyOthersOnDeactivation)
+                print("🔇 Tone stopped and audio session cleaned up")
+            }
+        } catch {
+            print("⚠️ Failed to cleanup audio session: \(error)")
+        }
     }
     
     // MARK: - Tone Generation
@@ -96,9 +135,9 @@ class ToneGenerator {
     }
     
     private func generateSineWave(frequency: Double) -> AVAudioPCMBuffer {
-        // ⭐ Use longer buffer - aim for ~0.5 seconds of complete cycles
-        let desiredDuration = 0.5  // Half a second
-        let cyclesNeeded = ceil(frequency * desiredDuration)  // Round up to complete cycles
+        // Generate 0.5 seconds of complete waveform cycles
+        let desiredDuration = 0.5
+        let cyclesNeeded = ceil(frequency * desiredDuration)
         let framesPerCycle = sampleRate / frequency
         let frameCount = AVAudioFrameCount(cyclesNeeded * framesPerCycle)
         
@@ -123,5 +162,17 @@ class ToneGenerator {
         }
         
         return buffer
+    }
+    
+    // MARK: - Thread-Safe Property Updates
+    
+    private func updatePublishedProperty<T>(_ keyPath: ReferenceWritableKeyPath<TuningForkManager, T>, to value: T) {
+        if Thread.isMainThread {
+            self[keyPath: keyPath] = value
+        } else {
+            DispatchQueue.main.async {
+                self[keyPath: keyPath] = value
+            }
+        }
     }
 }

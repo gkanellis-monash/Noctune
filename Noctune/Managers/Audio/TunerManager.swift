@@ -57,6 +57,10 @@ class TunerEngine: ObservableObject {
         
         do {
             try setupAudioSession()
+            
+            // Remove any existing tap before installing new one
+            removeTapIfNeeded()
+            
             installAudioTap()
             try audioEngine.start()
             
@@ -67,17 +71,29 @@ class TunerEngine: ObservableObject {
             print("❌ TunerEngine: Failed to start - \(error.localizedDescription)")
         }
     }
-    
+
     /// Stop listening and release microphone
     func stopListening() {
         guard isListening else { return }
         
-        audioEngine.inputNode.removeTap(onBus: 0)
+        removeTapIfNeeded()
         audioEngine.stop()
         
         updatePublishedProperty(\.isListening, to: false)
         
         print("🎤 TunerEngine: Stopped listening")
+    }
+
+    // MARK: - Tap Management
+
+    // Safely remove tap if it exists
+    private func removeTapIfNeeded() {
+        let inputNode = audioEngine.inputNode
+        
+        // Check if tap exists by trying to remove it (won't crash if none exists)
+        inputNode.removeTap(onBus: 0)
+        
+        print("🧹 Removed audio tap (if it existed)")
     }
     
     // MARK: - Audio Session Setup
@@ -85,10 +101,18 @@ class TunerEngine: ObservableObject {
     private func setupAudioSession() throws {
         let audioSession = AVAudioSession.sharedInstance()
         
-        try audioSession.setCategory(.record, mode: .measurement, options: [])
-        try audioSession.setActive(true)
+        // Check if recording is already active
+        let currentCategory = audioSession.category
         
-        print("🎤 Audio session configured for recording")
+        if currentCategory == .playAndRecord {
+            print("🎤 Recording active - using existing .playAndRecord session for tuner")
+            try audioSession.setActive(true)
+        } else {
+            // No recording - safe to set .record mode
+            try audioSession.setCategory(.record, mode: .measurement, options: [])
+            try audioSession.setActive(true)
+            print("🎤 Audio session configured for recording")
+        }
     }
     
     // MARK: - Audio Tap Installation

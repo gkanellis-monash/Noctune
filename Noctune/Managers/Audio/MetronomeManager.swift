@@ -284,9 +284,6 @@ class MetronomeEngine: ObservableObject {
     }
 
     private func startInternal() {
-        // Already on audioQueue (serial)
-        
-        // Use SYNC for critical state that guards depend on
         updatePublishedPropertySync(\.isPlaying, to: true)
         updatePublishedPropertySync(\.currentBeat, to: 1)  // Start at beat 1
         
@@ -302,6 +299,9 @@ class MetronomeEngine: ObservableObject {
         nextBeatToSchedule = 0
         
         do {
+            // Configure audio session BEFORE starting engine
+            configureAudioSession()
+            
             // Engine operations on audio queue
             engine.prepare()
             try engine.start()
@@ -530,13 +530,22 @@ class MetronomeEngine: ObservableObject {
         let audioSession = AVAudioSession.sharedInstance()
         
         do {
-            // Only re-activate if needed (much faster than full configuration)
-            if !audioSession.secondaryAudioShouldBeSilencedHint {
-                try audioSession.setActive(true, options: [])
+            // Set correct category based on recording state
+            if isRecording {
+                // Recording active: use playAndRecord to allow metronome + recording
+                try audioSession.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+                print("🔊 Audio session configured for recording + metronome (playAndRecord)")
+            } else {
+                // No recording: just playback
+                try audioSession.setCategory(.playback, mode: .default)
+                print("🔊 Audio session configured for metronome only (playback)")
             }
-            print("🔊 Audio session verified for metronome")
+            
+            // Activate session
+            try audioSession.setActive(true, options: [])
+            
         } catch {
-            print("❌ Failed to verify audio session: \(error.localizedDescription)")
+            print("❌ Failed to configure audio session: \(error.localizedDescription)")
         }
     }
     
