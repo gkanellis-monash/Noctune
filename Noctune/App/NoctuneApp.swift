@@ -30,6 +30,29 @@ struct NoctuneApp: App {
                 print("⚠️ Failed to pre-warm audio session: \(error)")
             }
         }
+        
+        // Pre-warm keyboard system on main thread
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            // Create and immediately dismiss a text field to initialize keyboard
+            let textField = UITextField()
+            textField.frame = CGRect(x: -1000, y: -1000, width: 1, height: 1)  // Offscreen
+            textField.alpha = 0  // Invisible
+            
+            if let window = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first?.windows.first {
+                
+                window.addSubview(textField)
+                textField.becomeFirstResponder()
+                
+                // Dismiss after a tiny delay
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    textField.resignFirstResponder()
+                    textField.removeFromSuperview()
+                    print("⌨️ Keyboard system pre-warmed at app launch")
+                }
+            }
+        }
     }
 
     var body: some Scene {

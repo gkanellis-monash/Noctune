@@ -25,12 +25,14 @@ struct SaveRecordingSheet: View {
     @EnvironmentObject var recordingContext: RecordingContext
     
     // Data manager
-    @StateObject private var pieceDataManager = MusicPieceDataManager.shared
-    
+    private var pieceDataManager: MusicPieceDataManager {
+        MusicPieceDataManager.shared
+    }
     // State for user input
     @State private var recordingTitle: String = ""
     @State private var saveOption: SaveOption = .existingPiece
     @State private var selectedPiece: MusicPiece?
+    @State private var instrumentPieces: [MusicPiece] = []
     
     // State for creating new piece
     @State private var newPieceTitle: String = ""
@@ -45,20 +47,11 @@ struct SaveRecordingSheet: View {
         case existingPiece = "Existing Piece"
         case newPiece = "New Piece"
     }
-    
-    private var instrumentPieces: [MusicPiece] {
-        pieceDataManager.getPieces(for: instrument.id)
-    }
+
     
     var body: some View {
         NavigationStack {
             ZStack {
-                TextField("", text: .constant(""))
-                    .frame(width: 0, height: 0)
-                    .opacity(0)
-                    .accessibilityHidden(true)
-                
-                
                 // Translucent background color with blur
                 Color.noctunePrimaryBackground
                     .opacity(0.9)
@@ -167,12 +160,18 @@ struct SaveRecordingSheet: View {
         }
         .onAppear {
             print("📋 SaveSheet appeared")
-            loadPieces()
+            
+            // Load pieces into @State (computed once, not on every access)
+            instrumentPieces = pieceDataManager.getPieces(for: instrument.id)
+            print("📚 Loaded \(instrumentPieces.count) pieces for \(instrument.name)")
+            
             generateDefaultRecordingTitle()
+            
             if let preselected = preselectedPiece {
                 selectedPiece = preselected
                 print("🎯 Pre-selected piece: \(preselected.title)")
             }
+            
             print("📋 SaveSheet onAppear complete")
         }
     }
@@ -296,12 +295,7 @@ struct SaveRecordingSheet: View {
             print("❌ Save error: \(error)")
         }
     }
-    
-    private func loadPieces() {
-        // Pieces are loaded via the computed property instrumentPieces
-        // This function exists for clarity and potential future expansion
-        print("📚 Loaded \(instrumentPieces.count) pieces for \(instrument.name)")
-    }
+
     
     private func saveToExistingPiece(recording: Recording) throws {
         guard let piece = selectedPiece else {

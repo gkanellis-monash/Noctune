@@ -8,7 +8,9 @@ import SwiftUI
 struct MyPiecesView: View {
     var namespace: Namespace.ID
     
-    @StateObject private var pieceDataManager = MusicPieceDataManager.shared
+    private var pieceDataManager: MusicPieceDataManager {
+        MusicPieceDataManager.shared
+    }
     @Environment(\.dismiss) var dismiss
     
     let instrument: Instrument
