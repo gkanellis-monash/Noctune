@@ -38,7 +38,7 @@ struct RecordView: View {
     
     var body: some View {
         ZStack {
-            WaveBackground()
+            WaveBackgroundStatic()
             
             VStack(spacing: 40) {
                 Spacer()

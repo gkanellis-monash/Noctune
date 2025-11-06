@@ -8,9 +8,7 @@ import SwiftUI
 struct MyPiecesView: View {
     var namespace: Namespace.ID
     
-    private var pieceDataManager: MusicPieceDataManager {
-        MusicPieceDataManager.shared
-    }
+    @StateObject private var pieceDataManager = MusicPieceDataManager.shared
     @Environment(\.dismiss) var dismiss
     
     let instrument: Instrument
@@ -33,7 +31,7 @@ struct MyPiecesView: View {
     
     var body: some View {
         ZStack {
-            WaveBackground()
+            WaveBackgroundStatic()
             
             if instrumentPieces.isEmpty {
                 // Empty state

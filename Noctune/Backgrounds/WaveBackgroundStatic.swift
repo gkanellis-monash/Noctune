@@ -1,5 +1,5 @@
 //
-//  WaveBackground.swift
+//  WaveShapeAnimation.swift
 //  Noctune
 //
 //  Created by Georgia Kanellis on 25/8/2025.
@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct WaveBackground: View {
+struct WaveBackgroundStatic: View {
     // MARK: - Layout Constants
     private let topStartY: CGFloat = 0.55
     private let topEndY: CGFloat = 0.75
@@ -25,7 +25,7 @@ struct WaveBackground: View {
                 .ignoresSafeArea()
 
             // Tertiary wave — sits furthest back
-            WaveShape(
+            WaveShapeCalculation(
                 startY: topStartY,
                 endY: topEndY,
                 control1: topControl1,
@@ -36,7 +36,7 @@ struct WaveBackground: View {
             .padding(.bottom, -100)
 
             // Secondary wave — now in front + raised slightly
-            WaveShape(
+            WaveShapeCalculation(
                 startY: bottomStartY,
                 endY: bottomEndY,
                 control1: bottomControl1,
@@ -52,7 +52,7 @@ struct WaveBackground: View {
 
 
 
-struct SplashBackground: View {
+struct WaveBackgroundAnimation: View {
     // MARK: - Layout Constants
     private let topStartY: CGFloat = 0.55
     private let topEndY: CGFloat = 0.75
@@ -73,7 +73,7 @@ struct SplashBackground: View {
                 .ignoresSafeArea()
 
             // Back wave
-            WaveShape(
+            WaveShapeCalculation(
                 startY: topStartY,
                 endY: topEndY,
                 control1: topControl1,
@@ -86,7 +86,7 @@ struct SplashBackground: View {
             .animation(.easeInOut(duration: 3).repeatForever(autoreverses: true), value: waveBob)
 
             // Front wave
-            WaveShape(
+            WaveShapeCalculation(
                 startY: bottomStartY,
                 endY: bottomEndY,
                 control1: bottomControl1,
@@ -103,3 +103,4 @@ struct SplashBackground: View {
         }
     }
 }
+

@@ -4,12 +4,6 @@
 //
 //  Created by Georgia Kanellis on 18/9/2025.
 //
-//
-//  MusicPiece.swift
-//  Noctune
-//
-//  Data model for music pieces with recordings
-//
 
 import Foundation
 
@@ -60,6 +54,20 @@ struct MusicPiece: Identifiable, Codable, Hashable {
     @available(*, deprecated, renamed: "dateCreated")
     var dateAdded: Date {
         dateCreated
+    }
+    
+    // MARK: - Hashable
+    
+    /// Hash based on id (unique identifier)
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+    
+    // MARK: - Equatable
+    
+    /// Two pieces are equal if they have the same id
+    static func == (lhs: MusicPiece, rhs: MusicPiece) -> Bool {
+        lhs.id == rhs.id
     }
 }
 

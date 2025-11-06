@@ -5,13 +5,6 @@
 //  Created by Georgia Kanellis on 18/9/2025.
 //
 
-//
-//  AddSpecificPieceView.swift
-//  Noctune
-//
-//  Created by Georgia Kanellis
-//
-
 import SwiftUI
 
 struct AddSpecificPieceView: View {
@@ -22,13 +15,12 @@ struct AddSpecificPieceView: View {
     @Environment(\.dismiss) var dismiss
     @StateObject private var pieceDataManager = MusicPieceDataManager.shared
     
-    // Alert states
     @State private var showingDuplicateAlert = false
     @State private var showingSuccessMessage = false
     
     var body: some View {
         ZStack {
-            WaveBackground()
+            WaveBackgroundStatic()
             
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -52,46 +44,12 @@ struct AddSpecificPieceView: View {
                         .padding(.horizontal)
                     
                     // MARK: - Metadata Section
-                    VStack(alignment: .leading, spacing: 16) {
-                        MetadataRow(
-                            label: "Composer",
-                            value: piece.composerName
-                        )
-                        
-                        if let genre = piece.genre {
-                            MetadataRow(
-                                label: "Genre",
-                                value: genre
-                            )
-                        }
-                        
-                        if piece.popular == "1" {
-                            HStack {
-                                Image(systemName: "star.fill")
-                                    .foregroundColor(.noctuneAccent)
-                                Text("Popular Piece")
-                                    .font(.subheadline)
-                                    .foregroundColor(.noctuneOnSurface)
-                            }
-                            .padding(.horizontal)
-                        }
-                        
-                        if piece.recommended == "1" {
-                            HStack {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .foregroundColor(.noctuneAccent)
-                                Text("Recommended")
-                                    .font(.subheadline)
-                                    .foregroundColor(.noctuneOnSurface)
-                            }
-                            .padding(.horizontal)
-                        }
-                    }
+                    PieceMetadataDisplay(piece: piece)
                     
                     Divider()
                         .padding(.horizontal)
                     
-                    // MARK: - Additional Info (Placeholder for future enhancement)
+                    // MARK: - Additional Info
                     VStack(alignment: .leading, spacing: 12) {
                         Text("About This Piece")
                             .font(.headline)
@@ -104,52 +62,29 @@ struct AddSpecificPieceView: View {
                     }
                     .padding(.horizontal)
                     
-                    Spacer(minLength: 100) // Space for button
+                    Spacer(minLength: 100)
                 }
             }
             
-            // MARK: - Add Button (Fixed at bottom)
+            // MARK: - Add Button
             VStack {
                 Spacer()
                 
-                Button(action: addPieceToLibrary) {
-                    Text("Add to My Pieces!")
-                        .fontWeight(.bold)
-                        .foregroundColor(.noctuneOnAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.noctuneAccent)
-                        .cornerRadius(25)
-                        .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 4)
-                }
+                AccentButton(
+                    title: "Add to My Pieces!",
+                    action: addPieceToLibrary
+                )
                 .padding(.horizontal, 24)
-                .padding(.bottom, 34) // Safe area padding
-            }
-            
-            // Success message overlay
-            if showingSuccessMessage {
-                VStack {
-                    Spacer()
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                        Text("Added to My Pieces!")
-                            .foregroundColor(.noctuneOnSurface)
-                            .fontWeight(.semibold)
-                    }
-                    .padding()
-                    .background(Color.noctuneSurface)
-                    .cornerRadius(12)
-                    .shadow(radius: 10)
-                    .padding(.bottom, 120)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .animation(.spring(), value: showingSuccessMessage)
+                .padding(.bottom, 34)
             }
         }
         .navigationTitle("Add \(piece.title)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .tabBar)
+        .successToast(
+            isPresented: $showingSuccessMessage,
+            message: "Added to My Pieces!"
+        )
         .alert("Already in Library", isPresented: $showingDuplicateAlert) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -163,15 +98,12 @@ struct AddSpecificPieceView: View {
         let success = pieceDataManager.addAPIPiece(piece, to: instrument.id)
         
         if success {
-            // Show success message briefly, then dismiss
             showingSuccessMessage = true
             
-            // Dismiss after 1 second
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 dismiss()
             }
         } else {
-            // Show duplicate alert
             showingDuplicateAlert = true
         }
     }

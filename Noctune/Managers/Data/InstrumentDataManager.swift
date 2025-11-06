@@ -7,37 +7,46 @@
 
 import SwiftUI
 
-class InstrumentDataManager: ObservableObject {
+class InstrumentDataManager: ObservableObject, DataManager {
+    // MARK: - DataManager Protocol Conformance
+    
+    typealias Item = Instrument
+    
+    let storageKey = "SavedInstruments"
+    
+    @Published var items: [Instrument] = []
+    
+    // MARK: - Singleton
+    
     static let shared = InstrumentDataManager()
-    private let userDefaultsKey = "SavedInstruments"
     
-    @Published var instruments: [Instrument] = []
+    // MARK: - Initialization
     
-
-    init() {
-        loadInstruments()
+    private init() {
+        load()
     }
     
-    func addInstrument(_ instrument: Instrument) {
-        instruments.append(instrument)
-        saveInstruments()
+    // MARK: - DataManager Protocol Methods
+    
+    /// Add an instrument to the collection
+    /// - Returns: true if successful, false if instrument already exists
+    func add(_ instrument: Instrument) -> Bool {
+        items.append(instrument)
+        save()
+        print("✅ Added instrument: \(instrument.name)")
+        return true
     }
     
-    func deleteInstrument(_ instrument: Instrument) {
-        instruments.removeAll { $0.id == instrument.id }
-        saveInstruments()
-    }
-    
-    private func saveInstruments() {
-        if let encoded = try? JSONEncoder().encode(instruments) {
-            UserDefaults.standard.set(encoded, forKey: userDefaultsKey)
-        }
-    }
-    
-    private func loadInstruments() {
-        if let data = UserDefaults.standard.data(forKey: userDefaultsKey),
-           let decoded = try? JSONDecoder().decode([Instrument].self, from: data) {
-            instruments = decoded
-        }
+    /// Delete an instrument and cascade delete all associated pieces
+    func delete(_ instrument: Instrument) {
+        // CASCADE DELETE: Remove all pieces for this instrument
+        let deletedPieceCount = MusicPieceDataManager.shared.deleteAllPieces(for: instrument.id)
+        
+        // Remove the instrument itself
+        items.removeAll { $0.id == instrument.id }
+        save()
+        
+        print("🗑️ Deleted instrument: \(instrument.name)")
+        print("   ↳ Cascade deleted \(deletedPieceCount) piece(s) and their recordings")
     }
 }

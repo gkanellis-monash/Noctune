@@ -46,16 +46,33 @@ class MusicPieceDataManager: ObservableObject, DataManager {
         return true
     }
     
-    /// Delete a piece
+    /// Delete a piece and all its recordings
     func delete(_ piece: MusicPiece) {
-        // Delete all associated recording files
+        // Delete all associated recording files using RecordingFileManager
         for recording in piece.recordings {
-            deleteRecordingFile(at: recording.fileURL)
+            RecordingFileManager.shared.deleteRecording(at: recording.fileURL)
         }
         
         items.removeAll { $0.id == piece.id }
         save()
-        print("🗑️ Deleted piece: \(piece.title)")
+        print("🗑️ Deleted piece: \(piece.title) with \(piece.recordings.count) recording(s)")
+    }
+    
+    /// Delete all pieces for a specific instrument (cascade deletion)
+    /// - Parameter instrumentId: The ID of the instrument whose pieces should be deleted
+    /// - Returns: Number of pieces deleted
+    @discardableResult
+    func deleteAllPieces(for instrumentId: UUID) -> Int {
+        let piecesToDelete = items.filter { $0.instrumentId == instrumentId }
+        let count = piecesToDelete.count
+        
+        // Delete each piece (which will delete its recordings)
+        for piece in piecesToDelete {
+            delete(piece)
+        }
+        
+        print("🗑️ Cascade deleted \(count) piece(s) for instrument")
+        return count
     }
     
     /// Get all pieces for a specific instrument
@@ -88,8 +105,8 @@ class MusicPieceDataManager: ObservableObject, DataManager {
         // Remove from array
         items[index].recordings.removeAll { $0.id == recording.id }
         
-        // Delete file
-        deleteRecordingFile(at: recording.fileURL)
+        // Delete file using RecordingFileManager
+        RecordingFileManager.shared.deleteRecording(at: recording.fileURL)
         
         save()
         print("🗑️ Recording deleted from piece: \(piece.title)")
@@ -108,20 +125,48 @@ class MusicPieceDataManager: ObservableObject, DataManager {
         return add(newPiece)
     }
     
-    // MARK: - Private Helpers
-    
-    /// Delete a recording file from disk
-    private func deleteRecordingFile(at url: URL) {
-        do {
-            try FileManager.default.removeItem(at: url)
-            print("🗑️ Deleted file: \(url.lastPathComponent)")
-        } catch {
-            print("⚠️ Failed to delete file: \(error.localizedDescription)")
+    /// Get all valid recording URLs (for orphan cleanup)
+    func getAllValidRecordingURLs() -> Set<URL> {
+        var urls = Set<URL>()
+        for piece in items {
+            for recording in piece.recordings {
+                // fileURL computed dynamically with current path
+                urls.insert(recording.fileURL)
+            }
         }
+        return urls
+    }
+    /// Debug method: Show all recordings across all pieces
+    func debugAllRecordings() {
+        print("\n🔍 DEBUG: All recordings in database:")
+        print(String(repeating: "=", count: 60))  // ✅ FIXED
+        
+        var totalRecordings = 0
+        
+        for piece in items {
+            if !piece.recordings.isEmpty {
+                print("\n📝 Piece: \(piece.title)")
+                print("   Composer: \(piece.composer)")
+                print("   Recordings: \(piece.recordings.count)")
+                
+                for (index, recording) in piece.recordings.enumerated() {
+                    let exists = RecordingFileManager.shared.recordingExists(at: recording.fileURL)
+                    let status = exists ? "✅ EXISTS" : "❌ MISSING"
+                    print("   \(index + 1). \(status) - \(recording.title)")
+                    print("      File: \(recording.fileURL.lastPathComponent)")
+                }
+                
+                totalRecordings += piece.recordings.count
+            }
+        }
+        
+        print("\n" + String(repeating: "=", count: 60))  // ✅ FIXED
+        print("📊 Total recordings in database: \(totalRecordings)")
+        print(String(repeating: "=", count: 60) + "\n")  // ✅ FIXED
     }
 }
 
-// MARK: - Computed Properties
+// MARK: - Computed Properties (Backward Compatibility)
 
 extension MusicPieceDataManager {
     /// Convenience accessor for pieces (matches old API)
@@ -138,5 +183,125 @@ extension MusicPieceDataManager {
     /// Convenience method (matches old API)
     func addPiece(_ piece: MusicPiece) -> Bool {
         add(piece)
+    }
+
+    // MARK: - Debug Methods
+    
+    /// Debug method: Show all pieces in database
+    func debugAllPieces() {
+        print("\n🔍 DEBUG: All pieces in database:")
+        print(String(repeating: "=", count: 60))
+        
+        if items.isEmpty {
+            print("   (No pieces found)")
+        } else {
+            for (index, piece) in items.enumerated() {
+                print("\n\(index + 1). \(piece.title)")
+                print("   Composer: \(piece.composer)")
+                print("   Instrument ID: \(piece.instrumentId)")
+                print("   Custom: \(piece.isCustom ? "Yes" : "No")")
+                print("   Recordings: \(piece.recordings.count)")
+                print("   Date created: \(piece.dateCreated.formatted(date: .abbreviated, time: .shortened))")
+            }
+        }
+        
+        print("\n" + String(repeating: "=", count: 60))
+        print("📊 Total pieces: \(items.count)")
+        print(String(repeating: "=", count: 60) + "\n")
+    }
+    
+    // MARK: - Cleanup Methods
+    /// Remove pieces that belong to deleted instruments
+    func removePiecesForDeletedInstruments() {
+        print("\n🧹 Checking for pieces belonging to deleted instruments...")
+        
+        // Get all valid instrument IDs
+        let validInstrumentIds = Set(InstrumentDataManager.shared.items.map { $0.id })
+        
+        // Find pieces with invalid instrument IDs
+        let orphanedPieces = items.filter { !validInstrumentIds.contains($0.instrumentId) }
+        
+        if orphanedPieces.isEmpty {
+            print("   ✅ All pieces belong to existing instruments\n")
+            return
+        }
+        
+        print("   ⚠️ Found \(orphanedPieces.count) piece(s) for deleted instruments:")
+        
+        // Remove orphaned pieces
+        for piece in orphanedPieces {
+            print("   🗑️ Removing: \(piece.title) (instrument no longer exists)")
+            delete(piece)  // Uses existing delete method (cleans up recordings too)
+        }
+        
+        print("✅ Removed \(orphanedPieces.count) orphaned piece(s)\n")
+    }
+
+    /// Remove recordings from database that have missing files
+    func removeRecordingsWithMissingFiles() {
+        print("\n🧹 Cleaning up database entries for missing files...")
+        var totalRemoved = 0
+        
+        for index in items.indices {
+            let beforeCount = items[index].recordings.count
+            
+            // Keep only recordings whose files actually exist
+            let validRecordings = items[index].recordings.filter { recording in
+                let exists = RecordingFileManager.shared.recordingExists(at: recording.fileURL)
+                if !exists {
+                    print("   ⚠️ Removing: \(recording.title) from \(items[index].title)")
+                    print("      Missing file: \(recording.fileURL.lastPathComponent)")
+                }
+                return exists
+            }
+            
+            let removedCount = beforeCount - validRecordings.count
+            totalRemoved += removedCount
+            
+            if removedCount > 0 {
+                items[index].recordings = validRecordings
+                print("   🗑️ Removed \(removedCount) recording(s) from \(items[index].title)")
+            }
+        }
+        
+        if totalRemoved > 0 {
+            save()
+            print("\n✅ Database cleanup complete: Removed \(totalRemoved) entries for missing files\n")
+        } else {
+            print("\n✅ Database cleanup complete: All recording files exist\n")
+        }
+    }
+
+    /// Remove duplicate pieces (same title + composer + instrument)
+    func removeDuplicatePieces() {
+        print("\n🔍 Checking for duplicate pieces...")
+        
+        var seenKeys = Set<String>()
+        var duplicates: [MusicPiece] = []
+        
+        for piece in items {
+            let key = piece.duplicateCheckKey()
+            
+            if seenKeys.contains(key) {
+                duplicates.append(piece)
+                print("   ⚠️ Found duplicate: \(piece.title) by \(piece.composer)")
+            } else {
+                seenKeys.insert(key)
+            }
+        }
+        
+        if duplicates.isEmpty {
+            print("   ✅ No duplicates found\n")
+            return
+        }
+        
+        // Remove duplicates
+        for duplicate in duplicates {
+            items.removeAll { $0.id == duplicate.id }
+            print("   🗑️ Removed duplicate: \(duplicate.title)")
+        }
+        
+        save()
+        print("✅ Removed \(duplicates.count) duplicate piece(s)\n")
     }
 }

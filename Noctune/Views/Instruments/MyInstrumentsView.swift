@@ -13,9 +13,9 @@ struct MyInstrumentsView: View {
     @State private var showingAddInstrument = false
     @State private var selectedInstrument: Instrument?
     @State private var showingShakeDeleteAlert = false
-    @StateObject private var instrumentManager = InstrumentDataManager.shared
     
-    let instruments: [Instrument] = []
+    // ✅ CHANGED: Now accesses .items property (protocol standard)
+    @StateObject private var instrumentManager = InstrumentDataManager.shared
     
     // 3-column grid layout
     let columns = [
@@ -24,13 +24,16 @@ struct MyInstrumentsView: View {
         GridItem(.flexible())
     ]
     
+    // MARK: - Body
+    
     var body: some View {
         NavigationView {
             ZStack {
-                WaveBackground()
+                WaveBackgroundStatic()
                 
                 ScrollView {
-                    if instrumentManager.instruments.isEmpty {
+                    // ✅ CHANGED: Uses .items instead of .instruments
+                    if instrumentManager.items.isEmpty {
                         // Empty state when no instruments saved
                         VStack(spacing: 20) {
                             Image(systemName: "music.note")
@@ -50,12 +53,14 @@ struct MyInstrumentsView: View {
                         .padding(.top, 100)
                     } else {
                         // Show saved instruments
+                        // ✅ CHANGED: Uses .items instead of .instruments
                         LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(instrumentManager.instruments) { instrument in
+                            ForEach(instrumentManager.items) { instrument in
                                 InstrumentCardWithMenu(
                                     namespace: namespace,
                                     instrument: instrument,
-                                    onDelete: { instrumentManager.deleteInstrument(instrument) },
+                                    // ✅ CHANGED: Uses .delete() instead of .deleteInstrument()
+                                    onDelete: { instrumentManager.delete(instrument) },
                                     onSelect: {
                                         selectedInstrument = instrument
                                     }
@@ -91,7 +96,8 @@ struct MyInstrumentsView: View {
         }
         .onShake {
             print("🪇 Shaking: Time to delete ALL instruments!")
-            if !instrumentManager.instruments.isEmpty {
+            // ✅ CHANGED: Uses .items instead of .instruments
+            if !instrumentManager.items.isEmpty {
                 showingShakeDeleteAlert = true
             }
         }
@@ -101,18 +107,21 @@ struct MyInstrumentsView: View {
                 deleteAllInstruments()
             }
         } message: {
-            Text("This will permanently delete all \(instrumentManager.instruments.count) instrument\(instrumentManager.instruments.count == 1 ? "" : "s"), their pieces, and all recordings. This action cannot be undone.")
+            // ✅ CHANGED: Uses .items instead of .instruments
+            Text("This will permanently delete all \(instrumentManager.items.count) instrument\(instrumentManager.items.count == 1 ? "" : "s"), their pieces, and all recordings. This action cannot be undone.")
         }
     }
     
     // MARK: - Actions
     
     private func deleteAllInstruments() {
-        let instrumentsToDelete = instrumentManager.instruments
+        // ✅ CHANGED: Uses .items instead of .instruments
+        let instrumentsToDelete = instrumentManager.items
         
         withAnimation {
             for instrument in instrumentsToDelete {
-                instrumentManager.deleteInstrument(instrument)
+                // ✅ CHANGED: Uses .delete() instead of .deleteInstrument()
+                instrumentManager.delete(instrument)
                 print("✅ Deleted instrument: \(instrument.name)")
             }
         }
@@ -149,6 +158,8 @@ struct InstrumentCardWithMenu: View {
         }
     }
 }
+
+// MARK: - Preview
 
 struct MyInstrumentsView_Previews: PreviewProvider {
     @Namespace static var previewNamespace

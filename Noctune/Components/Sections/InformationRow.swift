@@ -1,5 +1,5 @@
 //
-//  LableValue.swift
+//  InformationRow.swift
 //  Noctune
 //
 //  Created by Georgia Kanellis on 17/9/2025.

@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct WaveShape: Shape {
+struct WaveShapeCalculation: Shape {
     var startY: CGFloat
     var endY: CGFloat
     var control1: CGPoint

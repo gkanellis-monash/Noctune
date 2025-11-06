@@ -15,7 +15,7 @@ struct ProfileView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                WaveBackground()
+                WaveBackgroundStatic()
                 
                 VStack {
                     Text("Profile")

@@ -7,15 +7,23 @@
 
 import Foundation
 
-struct Instrument: Identifiable, Codable {
-    var id = UUID()
+struct Instrument: Identifiable, Codable, Persistable {
+    // MARK: - Persistable Protocol Requirements
+    
+    let id: UUID
+    let dateCreated: Date
+    
+    // MARK: - Instrument Properties
+    
     let name: String
     let iconName: String
-    let dateAdded: Date
+    
+    // MARK: - Initialization
     
     init(name: String, iconName: String) {
+        self.id = UUID()
         self.name = name
         self.iconName = iconName
-        self.dateAdded = Date()
+        self.dateCreated = Date()
     }
 }

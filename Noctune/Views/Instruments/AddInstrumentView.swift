@@ -1,5 +1,5 @@
 //
-//  AddInstrumentsView.swift
+//  AddInstrumentView.swift
 //  Noctune
 //
 //  Created by Georgia Kanellis on 28/8/2025.
@@ -16,10 +16,16 @@ struct AddInstrumentView: View {
     // TODO: design custom icons later
     // default is music note?
     let iconOptions = [
-        "music.note", "pianokeys", "flute", "guitars", "trumpet", "tuningfork", "metronome", "drumsticks", "music.quarternote.3", "guitar", "pianokeys.inverse", "music.note.house", "music.note.list", "waveform", "waveform.path.ecg", "music.mic", "mic.fill", "speaker.wave.3", "airpods", "headphones"
+        "music.note", "pianokeys", "flute", "guitars", "trumpet",
+        "tuningfork", "metronome", "drumsticks", "music.quarternote.3",
+        "guitar", "pianokeys.inverse", "music.note.house", "music.note.list",
+        "waveform", "waveform.path.ecg", "music.mic", "mic.fill",
+        "speaker.wave.3", "airpods", "headphones"
     ]
     
     let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 5)
+    
+    // MARK: - Actions
     
     private func saveInstrument() {
         guard !instrumentName.isEmpty, let iconName = selectedIcon else { return }
@@ -29,24 +35,26 @@ struct AddInstrumentView: View {
             iconName: iconName
         )
         
-        // Save to persistent storage
-        InstrumentDataManager.shared.addInstrument(newInstrument)
+        // ✅ CHANGED: Uses standardized protocol method
+        _ = InstrumentDataManager.shared.add(newInstrument)
         
         print("Saved instrument: \(newInstrument.name)")
         dismiss()
     }
     
+    // MARK: - Body
     
     var body: some View {
         NavigationStack {
             ZStack {
-                WaveBackground()
+                WaveBackgroundStatic()
                     .ignoresSafeArea()
                 
                 VStack(alignment: .leading, spacing: 24) {
                     
                     Spacer()
                     
+                    // Instrument Name Input
                     VStack(alignment: .leading, spacing: 8) {
                         CustomTextField(
                             title: "Name:",
@@ -56,7 +64,7 @@ struct AddInstrumentView: View {
                     }
                     .padding(2)
                     
-                    
+                    // Icon Selection Grid
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Icon:")
                             .foregroundColor(.noctuneOnSurface)
@@ -84,6 +92,7 @@ struct AddInstrumentView: View {
                     
                     Spacer()
                     
+                    // Save Button
                     PrimaryButton(
                         title: "Add to My Instruments",
                         action: saveInstrument
@@ -108,11 +117,10 @@ struct AddInstrumentView: View {
             }
             .toolbarBackground(.hidden, for: .navigationBar)
         }
-        
     }
-    
 }
 
+// MARK: - Preview
 
 struct AddInstrumentsView_Previews: PreviewProvider {
     static var previews: some View {

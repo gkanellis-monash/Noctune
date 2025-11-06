@@ -1,9 +1,8 @@
 //
-//  MetaDataRow.swift
+//  MetadataRow.swift
 //  Noctune
 //
 //  Created by Georgia Kanellis on 2/11/2025.
-//
 //  A reusable component for displaying metadata key-value pairs
 //
 

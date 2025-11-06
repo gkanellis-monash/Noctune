@@ -25,7 +25,7 @@ struct AllPiecesView: View {
     // MARK: - Body
     var body: some View {
             ZStack {
-                WaveBackground()
+                WaveBackgroundStatic()
                 
                 VStack(spacing: 20) {
                     // Search Bar

@@ -3,7 +3,6 @@
 //  Noctune
 //
 //  Created by Georgia Kanellis on 4/11/2025.
-//  Sheet for saving recordings to existing or new pieces
 //
 
 import SwiftUI
@@ -24,10 +23,10 @@ struct SaveRecordingSheet: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var recordingContext: RecordingContext
     
-    // Data manager
     private var pieceDataManager: MusicPieceDataManager {
         MusicPieceDataManager.shared
     }
+    
     // State for user input
     @State private var recordingTitle: String = ""
     @State private var saveOption: SaveOption = .existingPiece
@@ -42,19 +41,16 @@ struct SaveRecordingSheet: View {
     // Alert states
     @State private var showingError = false
     @State private var errorMessage = ""
+    @State private var showingSuccessMessage = false
     
     enum SaveOption: String, CaseIterable {
         case existingPiece = "Existing Piece"
         case newPiece = "New Piece"
     }
-
     
     var body: some View {
-        let _ = print("📐 SaveSheet frame debug")
-
         NavigationStack {
             ZStack {
-                // Translucent background color with blur
                 Color.noctunePrimaryBackground
                     .opacity(0.9)
                     .ignoresSafeArea()
@@ -74,7 +70,7 @@ struct SaveRecordingSheet: View {
                             .autocorrectionDisabled(true)
                             .textInputAutocapitalization(.words)
                             
-                            // Duration as subtitle
+                            // Duration display
                             HStack(spacing: 6) {
                                 Image(systemName: "clock.fill")
                                     .font(.caption2)
@@ -120,29 +116,18 @@ struct SaveRecordingSheet: View {
                         }
                         
                         // MARK: - Save Button
-                        Button(action: saveRecording) {
-                            HStack {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.title3)
-                                Text("Save Recording")
-                                    .fontWeight(.semibold)
-                            }
-                            .foregroundColor(.noctuneOnAccent)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.noctuneAccent)
-                            .cornerRadius(25)
-                            .shadow(color: Color.noctuneOnLanding.opacity(0.2), radius: 8, x: 0, y: 4)
-                        }
-                        .disabled(!canSave)
-                        .opacity(canSave ? 1.0 : 0.5)
+                        AccentButton(
+                            title: "Save Recording",
+                            icon: "checkmark.circle.fill",
+                            isDisabled: !canSave,
+                            action: saveRecording
+                        )
                         .padding(.horizontal)
                         .padding(.top, 8)
                         
-                        // Bottom spacer
                         Color.clear.frame(height: 20)
                     }
-                    .fixedSize(horizontal: false, vertical: true)  // ← NEW: Prevent NaN from flexible sizing
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .navigationTitle("Save Recording")
@@ -156,11 +141,15 @@ struct SaveRecordingSheet: View {
                             .foregroundColor(.noctuneOnSurface)
                             .padding(8)
                     }
-                    .foregroundColor(.noctuneOnSurface)
                 }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
             .background(.ultraThinMaterial)
+            .successToast(
+                isPresented: $showingSuccessMessage,
+                message: "Recording Saved!",
+                icon: "checkmark.circle.fill"
+            )
             .alert("Error", isPresented: $showingError) {
                 Button("OK", role: .cancel) { }
             } message: {
@@ -168,20 +157,12 @@ struct SaveRecordingSheet: View {
             }
         }
         .onAppear {
-            print("📋 SaveSheet appeared")
-            
-            // Load pieces into @State (computed once, not on every access)
             instrumentPieces = pieceDataManager.getPieces(for: instrument.id)
-            print("📚 Loaded \(instrumentPieces.count) pieces for \(instrument.name)")
-            
             generateDefaultRecordingTitle()
             
             if let preselected = preselectedPiece {
                 selectedPiece = preselected
-                print("🎯 Pre-selected piece: \(preselected.title)")
             }
-            
-            print("📋 SaveSheet onAppear complete")
         }
     }
     
@@ -194,48 +175,12 @@ struct SaveRecordingSheet: View {
                 .foregroundColor(.noctuneOnSurface)
                 .padding(.horizontal)
             
-            VStack(spacing: 12) {
-                CustomTextField(
-                    placeholder: "Piece Title",
-                    text: $newPieceTitle
-                )
-                .autocorrectionDisabled(true)
-                .textInputAutocapitalization(.words)
-                
-                CustomTextField(
-                    placeholder: "Composer",
-                    text: $newPieceComposer
-                )
-                .autocorrectionDisabled(true)
-                .textInputAutocapitalization(.words)
-                
-                // Notes field
-                VStack(alignment: .leading, spacing: 8) {
-                    ZStack(alignment: .topLeading) {
-                        if newPieceNotes.isEmpty {
-                            Text("Notes (optional)")
-                                .foregroundColor(.noctuneOnSurface.opacity(0.4))
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 12)
-                        }
-                        
-                        TextEditor(text: $newPieceNotes)
-                            .frame(minHeight: 80)
-                            .scrollContentBackground(.hidden)
-                            .foregroundColor(.noctuneOnSurface)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                    }
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(.ultraThinMaterial)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(Color.noctuneSurface.opacity(0.9))
-                            )
-                    )
-                }
-            }
+            AddPieceForm(
+                title: $newPieceTitle,
+                composer: $newPieceComposer,
+                notes: $newPieceNotes,
+                showNotes: true
+            )
             .padding(.horizontal)
             
             Text("A new piece will be created with this recording attached")
@@ -244,16 +189,14 @@ struct SaveRecordingSheet: View {
                 .padding(.horizontal)
         }
     }
-
+    
     // MARK: - Computed Properties
     
     private var canSave: Bool {
-        // Recording title is always required
         guard !recordingTitle.trimmingCharacters(in: .whitespaces).isEmpty else {
             return false
         }
         
-        // Validate based on save option
         switch saveOption {
         case .existingPiece:
             return selectedPiece != nil
@@ -267,14 +210,10 @@ struct SaveRecordingSheet: View {
     
     private func saveRecording() {
         do {
-            // Generate sanitized filename
             let sanitizedTitle = sanitizeFilename(recordingTitle)
             let filename = "\(sanitizedTitle)_\(UUID().uuidString).m4a"
-            
-            // Save the audio file (this doesn't change recording state)
             let fileURL = try recordingManager.saveRecording(as: filename)
             
-            // Create Recording object
             let recording = Recording(
                 title: recordingTitle,
                 fileURL: fileURL,
@@ -282,11 +221,9 @@ struct SaveRecordingSheet: View {
                 dateCreated: Date()
             )
             
-            // Handle based on save option
             switch saveOption {
             case .existingPiece:
                 try saveToExistingPiece(recording: recording)
-                
             case .newPiece:
                 try saveToNewPiece(recording: recording)
             }
@@ -294,11 +231,15 @@ struct SaveRecordingSheet: View {
             print("✅ Recording saved successfully")
             
             recordingContext.clearPreselection()
-            print("🧹 Cleared preselection after save")
             
+            // Show success toast
+            showingSuccessMessage = true
+            
+            // Call success callback
             onSaveSuccess()
             
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            // Dismiss after toast is visible
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 dismiss()
             }
             
@@ -308,15 +249,12 @@ struct SaveRecordingSheet: View {
             print("❌ Save error: \(error)")
         }
     }
-
     
     private func saveToExistingPiece(recording: Recording) throws {
         guard let piece = selectedPiece else {
             throw SaveError.noPieceSelected
         }
         
-        
-        // Add recording to the piece using data manager
         let success = pieceDataManager.addRecording(recording, to: piece)
         
         if !success {
@@ -324,7 +262,6 @@ struct SaveRecordingSheet: View {
         }
         
         print("📎 Recording attached to: \(piece.title)")
-        print("🎵 Recording: \(recording.title)")
     }
     
     private func saveToNewPiece(recording: Recording) throws {
@@ -335,7 +272,6 @@ struct SaveRecordingSheet: View {
             throw SaveError.invalidPieceData
         }
         
-        // Create new piece with recording
         let newPiece = MusicPiece(
             title: trimmedTitle,
             composer: trimmedComposer,
@@ -352,7 +288,6 @@ struct SaveRecordingSheet: View {
         }
         
         print("✨ Created new piece: \(newPiece.title)")
-        print("📎 Recording attached: \(recording.title)")
     }
     
     // MARK: - Helper Methods
