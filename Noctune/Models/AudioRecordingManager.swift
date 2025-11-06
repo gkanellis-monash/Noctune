@@ -45,6 +45,40 @@ class AudioRecordingManager: NSObject, ObservableObject {
         checkPermissions()
     }
     
+    // MARK: - Pre-warming
+    //avoid first-time lag
+    func prewarmRecordingSystem() {
+        guard permissionGranted else { return }
+        
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self = self else { return }
+            
+            do {
+                // Create temporary file
+                let tempURL = self.getDocumentsDirectory()
+                    .appendingPathComponent("prewarm_temp.m4a")
+                
+                // Create recorder to initialize AVFoundation recording infrastructure
+                let tempRecorder = try AVAudioRecorder(url: tempURL, settings: self.audioSettings)
+                tempRecorder.prepareToRecord()
+                
+                // Brief recording to fully initialize pipeline
+                tempRecorder.record()
+                Thread.sleep(forTimeInterval: 0.05)
+                tempRecorder.stop()
+                
+                // Delete temp file
+                try? FileManager.default.removeItem(at: tempURL)
+                
+                DispatchQueue.main.async {
+                    print("🎙️ Recording system pre-warmed")
+                }
+            } catch {
+                print("⚠️ Failed to pre-warm recording system: \(error)")
+            }
+        }
+    }
+    
     // MARK: - Permission Handling
     
     /// Check and request microphone permissions
@@ -192,23 +226,41 @@ class AudioRecordingManager: NSObject, ObservableObject {
     func stopRecording() {
         guard isRecording else { return }
         
-        audioRecorder?.stop()
+        // Update UI state immediately
         isRecording = false
         isPaused = false
         hasRecording = true
         
-        // Stop timer
+        // Stop timer immediately
         recordingTimer?.invalidate()
         recordingTimer = nil
         
-        // Notify metronome that recording stopped
-        NotificationCenter.default.post(name: NSNotification.Name("RecordingDidStop"), object: nil)
-
-        // Deactivate audio session
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-
-        print("⏹️ Recording stopped: \(formatTime(recordingDuration))")
-        print("📁 Saved to: \(currentRecordingURL?.lastPathComponent ?? "unknown")")
+        print("⏹️ Recording stopping...")
+        
+        // Do cleanup on background thread
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            
+            // Stop recorder
+            self.audioRecorder?.stop()
+            
+            // Notify metronome
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(
+                    name: NSNotification.Name("RecordingDidStop"),
+                    object: nil
+                )
+            }
+            
+            // Deactivate audio session
+            try? AVAudioSession.sharedInstance().setActive(
+                false,
+                options: .notifyOthersOnDeactivation
+            )
+            
+            print("⏹️ Recording stopped: \(self.formatTime(self.recordingDuration))")
+            print("📁 Saved to: \(self.currentRecordingURL?.lastPathComponent ?? "unknown")")
+        }
     }
     
     /// Delete the current recording

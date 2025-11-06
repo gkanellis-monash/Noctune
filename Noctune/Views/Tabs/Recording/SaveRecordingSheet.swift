@@ -50,6 +50,8 @@ struct SaveRecordingSheet: View {
 
     
     var body: some View {
+        let _ = print("📐 SaveSheet frame debug")
+
         NavigationStack {
             ZStack {
                 // Translucent background color with blur
@@ -69,6 +71,8 @@ struct SaveRecordingSheet: View {
                                 placeholder: "Morning Practice - Take 3",
                                 text: $recordingTitle
                             )
+                            .autocorrectionDisabled(true)
+                            .textInputAutocapitalization(.words)
                             
                             // Duration as subtitle
                             HStack(spacing: 6) {
@@ -138,6 +142,7 @@ struct SaveRecordingSheet: View {
                         // Bottom spacer
                         Color.clear.frame(height: 20)
                     }
+                    .fixedSize(horizontal: false, vertical: true)  // ← NEW: Prevent NaN from flexible sizing
                 }
             }
             .navigationTitle("Save Recording")
@@ -190,11 +195,15 @@ struct SaveRecordingSheet: View {
                     placeholder: "Piece Title",
                     text: $newPieceTitle
                 )
+                .autocorrectionDisabled(true)
+                .textInputAutocapitalization(.words)
                 
                 CustomTextField(
                     placeholder: "Composer",
                     text: $newPieceComposer
                 )
+                .autocorrectionDisabled(true)
+                .textInputAutocapitalization(.words)
                 
                 // Notes field
                 VStack(alignment: .leading, spacing: 8) {

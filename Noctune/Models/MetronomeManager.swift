@@ -8,6 +8,7 @@
 
 import Foundation
 import AVFoundation
+import UIKit
 
 class MetronomeEngine: ObservableObject {
     
@@ -18,7 +19,9 @@ class MetronomeEngine: ObservableObject {
     
     @Published var isPlaying = false
     @Published var currentBeat: Int = 0
+    
     private var isRestarting = false
+    private var isKeyboardVisible = false
     
     @Published var bpm: Int = 120 {
         didSet {
@@ -42,6 +45,14 @@ class MetronomeEngine: ObservableObject {
                 restart()
             }
         }
+    }
+    
+    @objc private func keyboardWillShow() {
+        isKeyboardVisible = true
+    }
+
+    @objc private func keyboardWillHide() {
+        isKeyboardVisible = false
     }
     
     // MARK: - Private Audio Properties
@@ -124,6 +135,20 @@ class MetronomeEngine: ObservableObject {
             self,
             selector: #selector(recordingDidStop),
             name: NSNotification.Name("RecordingDidStop"),
+            object: nil
+        )
+        
+        // Listen for keyboard to avoid lag
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWillShow),
+            name: UIResponder.keyboardWillShowNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWillHide),
+            name: UIResponder.keyboardWillHideNotification,
             object: nil
         )
     }
@@ -443,13 +468,15 @@ class MetronomeEngine: ObservableObject {
     // Update UI to match audio reality (not timer reality)
     
     private func startSyncTimer() {
-        // Cancel any existing timer (we're already on audioQueue)
         syncTimer?.cancel()
         syncTimer = nil
-                
-        // Create timer on audioQueue
+        
         let timer = DispatchSource.makeTimerSource(queue: audioQueue)
-        timer.schedule(deadline: .now(), repeating: 0.05)
+        
+        // Slower update when keyboard visible to reduce main thread contention
+        let interval: TimeInterval = isKeyboardVisible ? 0.1 : 0.05
+        timer.schedule(deadline: .now(), repeating: interval)
+        
         timer.setEventHandler { [weak self] in
             self?.updateBeatFromAudioTimeline()
         }
@@ -457,7 +484,7 @@ class MetronomeEngine: ObservableObject {
         
         syncTimer = timer
         
-        print("⏱️ Sync timer started on audio queue")
+        print("⏱️ Sync timer started on audio queue (interval: \(interval)s)")
     }
     
     private func updateBeatFromAudioTimeline() {

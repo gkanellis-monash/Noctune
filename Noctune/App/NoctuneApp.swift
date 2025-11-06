@@ -53,6 +53,18 @@ struct NoctuneApp: App {
                 }
             }
         }
+        
+        // Pre-warm recording system after keyboard on background thread
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            // Create a temporary recording manager to pre-warm
+            let tempRecordingManager = AudioRecordingManager()
+            
+            // Wait for permissions to be checked
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                tempRecordingManager.prewarmRecordingSystem()
+            }
+        }
+        
     }
 
     var body: some Scene {
