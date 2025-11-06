@@ -34,13 +34,8 @@ struct RecordView: View {
     
     // Metronome settings
     @State private var pulseScale: CGFloat = 1.0
-    @StateObject private var metronome: MetronomeEngine = {
-        let engine = MetronomeEngine()
-        // small delay
-        return engine
-        
-    }()
-
+    @ObservedObject private var metronome = MetronomeEngine.shared
+    
     var body: some View {
         ZStack {
             WaveBackground()

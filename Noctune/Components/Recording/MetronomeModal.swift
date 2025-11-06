@@ -13,24 +13,29 @@ struct MetronomeModal: View {
     
     @ObservedObject var metronome: MetronomeEngine
     @State private var selectedSubdivision: NoteSubdivision = .crotchet
-    
+    @State private var localBPM: Int = 120
     @State private var selectedNumerator: Int = 4
     @State private var selectedDenominator: Int = 4
+    
+    @State private var timeSignatureUpdateTask: Task<Void, Never>?
     
     private func updateTimeSignature() {
         let newSignature = "\(selectedNumerator)/\(selectedDenominator)"
         
         // Only update if it actually changed
-        if metronome.timeSignature != newSignature {
-            metronome.timeSignature = newSignature
+        guard metronome.timeSignature != newSignature else { return }
+        
+        // Cancel any pending update
+        timeSignatureUpdateTask?.cancel()
+        
+        // Debounce: wait 0.5s after user stops scrolling
+        timeSignatureUpdateTask = Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)  // 0.5 seconds
             
-            // restart it to apply new time signature
-            if metronome.isPlaying {
-                metronome.stop()
-                // Small delay to ensure clean restart
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    metronome.start()
-                }
+            guard !Task.isCancelled else { return }
+            
+            await MainActor.run {
+                metronome.timeSignature = newSignature
             }
         }
     }
@@ -61,8 +66,9 @@ struct MetronomeModal: View {
                     HStack(spacing: 20) {
                         // Minus button
                         Button {
-                            if metronome.bpm > 40 {
-                                metronome.bpm -= 1
+                            if localBPM > 40 {
+                                localBPM -= 1
+                                metronome.bpm = localBPM  // Direct update for buttons
                             }
                         } label: {
                             Image(systemName: "minus.circle.fill")
@@ -73,7 +79,7 @@ struct MetronomeModal: View {
                         
                         // BPM field
                         VStack(spacing: 4) {
-                            Text("\(metronome.bpm)")
+                            Text("\(localBPM)")  // ← Show local value
                                 .font(.system(size: 60, weight: .light, design: .monospaced))
                                 .foregroundColor(.noctuneTitle)
                                 .frame(width: 150)
@@ -85,8 +91,9 @@ struct MetronomeModal: View {
                         
                         // Plus button
                         Button {
-                            if metronome.bpm < 300 {
-                                metronome.bpm += 1
+                            if localBPM < 300 {
+                                localBPM += 1
+                                metronome.bpm = localBPM
                             }
                         } label: {
                             Image(systemName: "plus.circle.fill")
@@ -96,11 +103,17 @@ struct MetronomeModal: View {
                         .frame(height: 80)
                     }
                     
-                    // BPM Slider
+                    // BPM Slider - only updates localBPM during drag
                     Slider(value: Binding(
-                        get: { Double(metronome.bpm) },
-                        set: { metronome.bpm = Int($0) }
-                    ), in: 40...300, step: 1)
+                        get: { Double(localBPM) },
+                        set: { localBPM = Int($0) }
+                    ), in: 40...300, step: 1, onEditingChanged: { isDragging in
+                        if !isDragging {
+                            // User finished dragging - now update metronome
+                            metronome.bpm = localBPM
+                            print("🎚️ Slider drag ended - updated BPM to \(localBPM)")
+                        }
+                    })
                         .tint(.noctuneAccent)
                         .padding(.horizontal, 40)
                 }
@@ -197,6 +210,7 @@ struct MetronomeModal: View {
             // sync all state on appear
             let wasPlaying = metronome.isPlaying
 
+            localBPM = metronome.bpm
             selectedSubdivision = metronome.subdivision
             
             if let timeSignature = TimeSignature(from: metronome.timeSignature) {

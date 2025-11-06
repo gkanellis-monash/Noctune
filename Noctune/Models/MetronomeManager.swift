@@ -11,10 +11,14 @@ import AVFoundation
 
 class MetronomeEngine: ObservableObject {
     
+    static let shared = MetronomeEngine()
+
+    
     // MARK: - Published Properties
     
     @Published var isPlaying = false
     @Published var currentBeat: Int = 0
+    private var isRestarting = false
     
     @Published var bpm: Int = 120 {
         didSet {
@@ -41,10 +45,15 @@ class MetronomeEngine: ObservableObject {
     }
     
     // MARK: - Private Audio Properties
+    private var syncTimer: DispatchSourceTimer?
+    private let audioQueue = DispatchQueue(label: "com.noctune.metronome.sync",
+                                           qos: .userInteractive
+                                            )
+    private let stopGroup = DispatchGroup()
+    private var shouldContinueScheduling = false
     
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
-    
     private let pitchShifter = AVAudioUnitTimePitch()
     
     /// The loaded metronome click sounds
@@ -66,8 +75,7 @@ class MetronomeEngine: ObservableObject {
     /// Store the audio engine's start time for sync calculations
     private var audioEngineStartTime: AVAudioTime?
     
-    // Sync timer
-    private var syncTimer: Timer?
+    
     
     // MARK: - Time Signature Math
     
@@ -86,10 +94,24 @@ class MetronomeEngine: ObservableObject {
     }
     
     // MARK: - Initialization
-    
+
     init() {
         setupAudioEngine()
         loadClickSound()
+        
+        // Pre-warm the engine on a background thread to eliminate first-start delay
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            do {
+                self.engine.prepare()
+                try self.engine.start()
+                Thread.sleep(forTimeInterval: 0.1)
+                self.engine.stop()
+                print("✅ Audio engine pre-warmed in init")
+            } catch {
+                print("⚠️ Failed to pre-warm engine: \(error)")
+            }
+        }
         
         // Listen for recording state changes
         NotificationCenter.default.addObserver(
@@ -106,6 +128,29 @@ class MetronomeEngine: ObservableObject {
         )
     }
     
+    // MARK: - Thread-Safe Property Updates
+    /// Updates @Published properties on main thread synchronously (blocks until complete)
+    private func updatePublishedPropertySync<T>(_ keyPath: ReferenceWritableKeyPath<MetronomeEngine, T>, to value: T) {
+        if Thread.isMainThread {
+            self[keyPath: keyPath] = value
+        } else {
+            DispatchQueue.main.sync {
+                self[keyPath: keyPath] = value
+            }
+        }
+    }
+
+    /// Updates @Published properties on main thread asynchronously (non-blocking)
+    private func updatePublishedPropertyAsync<T>(_ keyPath: ReferenceWritableKeyPath<MetronomeEngine, T>, to value: T) {
+        if Thread.isMainThread {
+            self[keyPath: keyPath] = value
+        } else {
+            DispatchQueue.main.async {
+                self[keyPath: keyPath] = value
+            }
+        }
+    }
+    
     // MARK: - Audio Engine Setup (with Pitch Shifter)
     
     private func setupAudioEngine() {
@@ -113,7 +158,6 @@ class MetronomeEngine: ObservableObject {
         engine.attach(playerNode)
         engine.attach(pitchShifter)
         
-        // player → pitchShifter → mixer → output
         // change pitch in real-time
         engine.connect(playerNode, to: pitchShifter, format: nil)
         engine.connect(pitchShifter, to: engine.mainMixerNode, format: nil)
@@ -159,7 +203,7 @@ class MetronomeEngine: ObservableObject {
         }
     }
 
-    // ✅ Helper function to create pitch-shifted buffer
+    // Helper function to create pitch-shifted buffer
     private func createPitchShiftedBuffer(from sourceBuffer: AVAudioPCMBuffer, pitchShift: Float) -> AVAudioPCMBuffer? {
         let format = sourceBuffer.format
         let sourceFrameCount = sourceBuffer.frameLength
@@ -198,52 +242,127 @@ class MetronomeEngine: ObservableObject {
             return
         }
         
-        // Configure audio session FIRST
-        configureAudioSession()
-        
-        // Small delay to ensure audio session is ready
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            do {
-                self.engine.prepare()
-                try self.engine.start()
-                
-                // Store audio engine start time for sync
-                self.audioEngineStartTime = AVAudioTime(hostTime: mach_absolute_time())
-                
-                self.nextBeatToSchedule = 0
-                self.currentBeat = 0
-                self.playerNode.stop()
-                self.playerNode.reset()
-                
-                self.scheduleNextBeats()
-                self.playerNode.play()
-                
-                // Start sync timer
-                self.startSyncTimer()
-                
-                self.isPlaying = true
-                print("▶️ Metronome started at \(self.bpm) BPM, \(self.timeSignature)")
-                
-            } catch {
-                print("❌ Failed to start metronome engine: \(error.localizedDescription)")
+        // Dispatch ALL work to audio queue (including the wait)
+        audioQueue.async { [weak self] in
+            guard let self = self else { return }
+            
+            // Wait for any pending stop - but with proper timeout handling
+            let result = self.stopGroup.wait(timeout: .now() + 2.0)
+            
+            if result == .timedOut {
+                print("⚠️ Stop operation timed out - forcing start anyway")
             }
+            
+            // Now start (on audio queue)
+            self.startInternal()
+        }
+    }
+
+    private func startInternal() {
+        // Already on audioQueue (serial)
+        
+        // Use SYNC for critical state that guards depend on
+        updatePublishedPropertySync(\.isPlaying, to: true)
+        updatePublishedPropertySync(\.currentBeat, to: 1)  // Start at beat 1
+        
+        // Check guard AFTER setting isPlaying
+        guard isPlaying else {
+            print("⚠️ startInternal guard failed - already playing")
+            return
+        }
+        guard regularClickBuffer != nil, accentClickBuffer != nil else { return }
+        
+        // Non-published properties can be set directly
+        shouldContinueScheduling = true
+        nextBeatToSchedule = 0
+        
+        do {
+            // Engine operations on audio queue
+            engine.prepare()
+            try engine.start()
+            
+            // Audio scheduling
+            playerNode.stop()
+            playerNode.reset()
+            
+            scheduleNextBeats()
+            playerNode.play()
+            
+            // Start timer (on same queue)
+            startSyncTimer()
+            
+            // Update timing on MAIN thread
+            DispatchQueue.main.async {
+                self.audioEngineStartTime = AVAudioTime(hostTime: mach_absolute_time())
+            }
+            
+            print("▶️ Metronome started at \(self.bpm) BPM, \(self.timeSignature)")
+            
+        } catch {
+            print("❌ Failed to start metronome engine: \(error.localizedDescription)")
+            // Rollback state on failure
+            updatePublishedPropertySync(\.isPlaying, to: false)
+            shouldContinueScheduling = false
         }
     }
     
+
     func stop() {
-        guard isPlaying else { return }
+        guard isPlaying else {
+            print("⏹️ Stop called but not playing - ignoring")
+            return
+        }
         
-        playerNode.stop()
-        engine.stop()
+        // Use SYNC for critical isPlaying state
+        updatePublishedPropertySync(\.isPlaying, to: false)
         
-        syncTimer?.invalidate()
-        syncTimer = nil
+        print("⏹️ Metronome stopping...")
         
-        isPlaying = false
-        currentBeat = 0
-        audioEngineStartTime = nil
-        
-        print("⏹️ Metronome stopped")
+        // ALL audio cleanup on serial audio queue
+        audioQueue.async { [weak self] in
+            guard let self = self else { return }
+            
+            // Enter group FIRST
+            self.stopGroup.enter()
+            
+            // Ensure we always leave, even if something fails
+            defer {
+                print("⏹️ Stop cleanup complete - leaving stopGroup")
+                self.stopGroup.leave()
+            }
+            
+            // Stop scheduling new beats FIRST
+            self.shouldContinueScheduling = false
+            print("🛑 Beat scheduling disabled")
+            
+            // Stop the sync timer AND wait for it
+            if let timer = self.syncTimer {
+                timer.cancel()
+                self.syncTimer = nil
+                
+                // Wait a full timer period to ensure no handlers are running
+                Thread.sleep(forTimeInterval: 0.1)
+                print("⏹️ Sync timer stopped and drained")
+            }
+            
+            // Drain audio pipeline
+            Thread.sleep(forTimeInterval: 0.15)
+            print("⏹️ Audio pipeline drained")
+            
+            // Now stop audio nodes
+            self.playerNode.stop()
+            print("⏹️ PlayerNode stopped")
+            
+            self.engine.stop()
+            print("⏹️ Engine stopped")
+            
+            // Reset remaining UI state - use ASYNC since not critical
+            DispatchQueue.main.async {
+                self.audioEngineStartTime = nil
+                self.currentBeat = 0
+                print("⏹️ UI state reset")
+            }
+        }
     }
     
     func toggle() {
@@ -255,12 +374,27 @@ class MetronomeEngine: ObservableObject {
     }
     
     private func restart() {
+        // Prevent overlapping restarts
+        guard !isRestarting else {
+            print("⚠️ Restart already in progress - ignoring")
+            return
+        }
+        
         let wasPlaying = isPlaying
+        guard wasPlaying else { return }
+        
+        isRestarting = true
+        print("🔄 Restart initiated...")
+        
         stop()
-        if wasPlaying {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                self.start()
-            }
+        
+        // Wait longer than stop()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self else { return }
+            
+            self.start()
+            self.isRestarting = false
+            print("✅ Restart complete")
         }
     }
     
@@ -273,62 +407,67 @@ class MetronomeEngine: ObservableObject {
     }
     
     private func scheduleNextBeat() {
+        guard shouldContinueScheduling else {
+            print("🛑 Skipping beat schedule - metronome stopping")
+            return  // early exit if stopping
+        }
+        
         let beatInterval = 60.0 / Double(bpm)
         let clickInterval = beatInterval / Double(clicksPerBeat)
         
         let clickTime = Double(nextBeatToSchedule) * clickInterval
         let sampleTime = AVAudioFramePosition(clickTime * sampleRate)
         
-        // Determine which beat we're on (accounting for subdivisions)
         let totalClicksPerMeasure = beatsPerMeasure * clicksPerBeat
         let clickInMeasure = nextBeatToSchedule % totalClicksPerMeasure
         let isAccent = (clickInMeasure == 0)
         
-        // Select the correct buffer
         guard let buffer = isAccent ? accentClickBuffer : regularClickBuffer else { return }
 
-
-        // Determine which beat number for UI (1-based)
+        // On background thread
         playerNode.scheduleBuffer(
             buffer,
             at: AVAudioTime(sampleTime: sampleTime, atRate: sampleRate),
             options: [],
             completionCallbackType: .dataPlayedBack
         ) { [weak self] _ in
-            DispatchQueue.main.async {
-                self?.scheduleNextBeat()
-            }
+            // on AVFoundation thread not audioQueue
+            self?.scheduleNextBeat()
         }
         
         playerNode.volume = isAccent ? 1.0 : 0.7
-
-        if isAccent {
-            print("🔔 ACCENT - Beat 1 (click #\(nextBeatToSchedule))")
-        }
-        
         nextBeatToSchedule += 1
     }
     
     // MARK: - Sync Timer
-    // - Query audio engine's current sample position
-    // - Calculate which beat we SHOULD be on based on that
-    // - Update UI to match audio reality (not timer reality)
+    // Update UI to match audio reality (not timer reality)
     
     private func startSyncTimer() {
-        syncTimer?.invalidate()
-        
-        // Force initial beat update
-        DispatchQueue.main.async {
-            self.currentBeat = 1  // Start at beat 1
-        }
-        
-        // Update every 50ms for smooth UI
-        syncTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+        // Cancel any existing timer (we're already on audioQueue)
+        syncTimer?.cancel()
+        syncTimer = nil
+                
+        // Create timer on audioQueue
+        let timer = DispatchSource.makeTimerSource(queue: audioQueue)
+        timer.schedule(deadline: .now(), repeating: 0.05)
+        timer.setEventHandler { [weak self] in
             self?.updateBeatFromAudioTimeline()
         }
+        timer.resume()
+        
+        syncTimer = timer
+        
+        print("⏱️ Sync timer started on audio queue")
     }
     
     private func updateBeatFromAudioTimeline() {
+        // Runs on audioQueue every 0.05 seconds (20 times per second)
+        
+        // Early exit if we're stopping
+        guard shouldContinueScheduling else {
+            return
+        }
+        
         // Get current audio time from engine
         guard let nodeTime = playerNode.lastRenderTime,
               let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else {
@@ -350,39 +489,27 @@ class MetronomeEngine: ObservableObject {
         // Only update on main beats (not subdivisions)
         if clickInMeasure % clicksPerBeat == 0 {
             let newBeat = (clickInMeasure / clicksPerBeat) % beatsPerMeasure + 1
+            
+            // Only update if beat actually changed
             if newBeat != currentBeat {
-                currentBeat = newBeat
+                // Use ASYNC for high-frequency updates - prevents blocking!
+                updatePublishedPropertyAsync(\.currentBeat, to: newBeat)
             }
         }
     }
     
     // MARK: - Audio Session with Recording Coordination
-
-    // - Use shared category: .playAndRecord (allows both)
-    // - When recording: route metronome to RECEIVER (earpiece) not SPEAKER
-    // - This drastically reduces acoustic coupling
-    // - Add .duckOthers to keep metronome quieter during recording
-    
     private func configureAudioSession() {
         let audioSession = AVAudioSession.sharedInstance()
         
         do {
-            // Always use compatible settings
-            try audioSession.setCategory(
-                .playAndRecord,
-                mode: .default,
-                options: [.mixWithOthers, .duckOthers, .defaultToSpeaker]
-            )
-            
-            // Only activate if not already active
+            // Only re-activate if needed (much faster than full configuration)
             if !audioSession.secondaryAudioShouldBeSilencedHint {
                 try audioSession.setActive(true, options: [])
             }
-            
-            print("🔊 Audio session configured for metronome")
-            
+            print("🔊 Audio session verified for metronome")
         } catch {
-            print("❌ Failed to configure audio session: \(error.localizedDescription)")
+            print("❌ Failed to verify audio session: \(error.localizedDescription)")
         }
     }
     
@@ -428,8 +555,21 @@ class MetronomeEngine: ObservableObject {
     // MARK: - Cleanup
     
     deinit {
-        stop()
+        print("🧹 MetronomeEngine deinit called (isPlaying: \(isPlaying))")
+        
+        // Clean up audio on background thread (don't touch stopGroup)
+        let playerNode = self.playerNode
+        let engine = self.engine
+        let syncTimer = self.syncTimer
+        
+        DispatchQueue.global(qos: .userInitiated).async {
+            syncTimer?.cancel()
+            playerNode.stop()
+            engine.stop()
+            print("🧹 MetronomeEngine audio cleaned up")
+        }
+        
         NotificationCenter.default.removeObserver(self)
-        print("🧹 MetronomeEngine cleaned up")
+        print("🧹 MetronomeEngine fully cleaned up")
     }
 }

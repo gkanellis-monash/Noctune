@@ -103,23 +103,18 @@ class AudioRecordingManager: NSObject, ObservableObject {
             throw RecordingError.permissionDenied
         }
         
-        // Configure audio session for BOTH recording and metronome playback
+        // Audio session already configured at app launch
         let audioSession = AVAudioSession.sharedInstance()
         do {
-            // Use options that allow metronome to continue
-            try audioSession.setCategory(
-                .playAndRecord,
-                mode: .default,
-                options: [.mixWithOthers, .allowBluetoothA2DP, .defaultToSpeaker]
-            )
-            try audioSession.setActive(true, options: [])
-            
+            if !audioSession.secondaryAudioShouldBeSilencedHint {
+                try audioSession.setActive(true, options: [])
+            }
         } catch {
-            print("❌ Failed to configure audio session: \(error)")
+            print("❌ Failed to activate audio session: \(error)")
             throw RecordingError.recordingFailed
         }
         
-        // Post notification after audio session is configured
+        // Post notification after audio session is verified
         NotificationCenter.default.post(name: NSNotification.Name("RecordingDidStart"), object: nil)
         
         // Create unique filename
