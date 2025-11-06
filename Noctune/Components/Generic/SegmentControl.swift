@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct SegmentedControl<T: Hashable & RawRepresentable>: View where T.RawValue == String {
+struct SegmentedControl<T: SegmentDisplayable>: View {
     let options: [T]
     @Binding var selection: T
     
@@ -21,10 +21,12 @@ struct SegmentedControl<T: Hashable & RawRepresentable>: View where T.RawValue =
                         selection = option
                     }
                 }) {
-                    Text(option.rawValue)
+                    // Apply color styling (uniform for all types)
+                    option.displayContent
                         .font(.subheadline)
                         .fontWeight(.semibold)
-                        .foregroundColor(selection == option ? .noctuneOnAccent : .noctuneOnSurface.opacity(0.9))
+                        .foregroundColor(iconColor(isSelected: selection == option))
+                        .opacity(iconOpacity(isSelected: selection == option))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .shadow(color: Color.noctuneOnLanding.opacity(0.3), radius: 8, x: 0, y: 4)
@@ -48,34 +50,17 @@ struct SegmentedControl<T: Hashable & RawRepresentable>: View where T.RawValue =
         )
         .padding(4)
     }
-}
-
-// MARK: - Preview
-
-struct SegmentedControlView_Previews: PreviewProvider {
-    enum TestOption: String, CaseIterable {
-        case first = "First"
-        case second = "Second"
-        case third = "Third"
-    }
     
-    struct PreviewWrapper: View {
-        @State private var selection: TestOption = .first
-        
-        var body: some View {
-            VStack(spacing: 20) {
-                SegmentedControl(options: TestOption.allCases, selection: $selection)
-                    .padding()
-                
-                Text("Selected: \(selection.rawValue)")
-                    .foregroundColor(.noctuneOnSurface)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.noctunePrimaryBackground)
+    // Centralized color logic (same for ALL segment types)
+    private func iconColor(isSelected: Bool) -> Color {
+        if isSelected {
+            return .noctuneOnAccent  // Light on accent background
+        } else {
+            return .noctuneOnSurface  // Normal color when not selected
         }
     }
     
-    static var previews: some View {
-        PreviewWrapper()
+    private func iconOpacity(isSelected: Bool) -> Double {
+        isSelected ? 1.0 : 0.6  // Dimmer when not selected
     }
 }

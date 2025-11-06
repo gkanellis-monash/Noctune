@@ -103,18 +103,29 @@ class AudioRecordingManager: NSObject, ObservableObject {
             throw RecordingError.permissionDenied
         }
         
-        // Configure audio session
+        // Configure audio session for BOTH recording and metronome playback
         let audioSession = AVAudioSession.sharedInstance()
-        try audioSession.setCategory(
-            .playAndRecord,
-            mode: .default,
-            options: [.mixWithOthers, .allowBluetoothA2DP]
-        )
-        try audioSession.setActive(true)
+        do {
+            // Use options that allow metronome to continue
+            try audioSession.setCategory(
+                .playAndRecord,
+                mode: .default,
+                options: [.mixWithOthers, .allowBluetoothA2DP, .defaultToSpeaker]
+            )
+            try audioSession.setActive(true, options: [])
+            
+        } catch {
+            print("❌ Failed to configure audio session: \(error)")
+            throw RecordingError.recordingFailed
+        }
+        
+        // Post notification after audio session is configured
+        NotificationCenter.default.post(name: NSNotification.Name("RecordingDidStart"), object: nil)
         
         // Create unique filename
         let filename = generateFilename()
         currentRecordingURL = getDocumentsDirectory().appendingPathComponent(filename)
+        
         
         guard let url = currentRecordingURL else {
             throw RecordingError.fileCreationFailed
@@ -195,9 +206,12 @@ class AudioRecordingManager: NSObject, ObservableObject {
         recordingTimer?.invalidate()
         recordingTimer = nil
         
+        // Notify metronome that recording stopped
+        NotificationCenter.default.post(name: NSNotification.Name("RecordingDidStop"), object: nil)
+
         // Deactivate audio session
-        try? AVAudioSession.sharedInstance().setActive(false)
-        
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+
         print("⏹️ Recording stopped: \(formatTime(recordingDuration))")
         print("📁 Saved to: \(currentRecordingURL?.lastPathComponent ?? "unknown")")
     }

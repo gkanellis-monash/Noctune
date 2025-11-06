@@ -33,8 +33,13 @@ struct RecordView: View {
 
     
     // Metronome settings
-    @StateObject private var metronome = MetronomeEngine()
     @State private var pulseScale: CGFloat = 1.0
+    @StateObject private var metronome: MetronomeEngine = {
+        let engine = MetronomeEngine()
+        // small delay
+        return engine
+        
+    }()
 
     var body: some View {
         ZStack {
@@ -67,36 +72,43 @@ struct RecordView: View {
                 .padding(.horizontal, 40)
                                 
 
-                // MARK: - Record/Pause Button
-                Button(action: toggleRecording) {
-                    ZStack {
-                        // Outer glow (stronger on beat 1)
-                        if metronome.isPlaying {
-                            Circle()
-                                .fill(Color.noctuneAccent.opacity(metronome.currentBeat == 1 ? 0.4 : 0.2))
-                                .frame(width: 240, height: 240)
-                                .blur(radius: 20)
-                                .scaleEffect(pulseScale)
+                // MARK: - Record/Pause Button with Beat Indicators
+                ZStack {
+                    // Beat indicators (arc around top half of button)
+                    if metronome.isPlaying {
+                        ForEach(1...beatsPerMeasure, id: \.self) { beat in
+                            BeatIndicator(
+                                beatNumber: beat,
+                                isActive: metronome.currentBeat == beat,
+                                isAccent: beat == 1
+                            )
+                            .position(beatPosition(for: beat, total: beatsPerMeasure))
                         }
-
-                        
-                        Circle()
-                            .fill(Color.noctuneButtonBackground)
-                            .frame(width: 220, height: 220)
-                            .shadow(color: Color.noctuneTitle.opacity(0.2), radius: 60, x: 0, y: 4)
-                        
-                        Image(systemName: recordButtonIcon)
-                            .font(.system(size: 100, weight: .bold))
-                            .foregroundColor(.noctuneAccent)
                     }
+                    
+                    Button(action: toggleRecording) {
+                        ZStack {
+                            
+                            Circle()
+                                .fill(Color.noctuneButtonBackground)
+                                .frame(width: 220, height: 220)
+                                .shadow(color: Color.noctuneTitle.opacity(0.2), radius: 60, x: 0, y: 4)
+                            
+                            Image(systemName: recordButtonIcon)
+                                .font(.system(size: 100, weight: .bold))
+                                .foregroundColor(.noctuneAccent)
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .frame(height: 300)
                 
                 // MARK: - Recording Timer
                 Text(formatTime(recordingManager.recordingDuration))
                     .font(.system(size: 48, weight: .light, design: .monospaced))
                     .foregroundColor(.noctuneTitle)
                 
+                Spacer()
                 Spacer()
                 Spacer()
                 Spacer()
@@ -259,7 +271,51 @@ struct RecordView: View {
     }
     
     // MARK: - Computed Properties
-    
+
+    /// Number of beats per measure based on time signature
+    private var beatsPerMeasure: Int {
+        let components = metronome.timeSignature.split(separator: "/")
+        return Int(components.first ?? "4") ?? 4
+    }
+
+    /// Calculate position for beat indicator in arc around button
+    private func beatPosition(for beat: Int, total: Int) -> CGPoint {
+        let buttonRadius: CGFloat = 110
+        let gapFromButton: CGFloat = 40
+        let indicatorRadius: CGFloat = buttonRadius + gapFromButton
+        
+        // Spacing constraints (in degrees)
+        let minSpacing: CGFloat = 20
+        let maxSpacing: CGFloat = 40
+        
+        // Calculate ideal spacing
+        let idealSpacing = 180.0 / CGFloat(total + 1)
+        
+        // Clamp to min/max
+        let actualSpacing = min(max(idealSpacing, minSpacing), maxSpacing)
+        
+        // Calculate actual arc range based on clamped spacing
+        let actualArcRange = actualSpacing * CGFloat(total + 1)
+        
+        // Center the arc at top
+        let arcCenter: CGFloat = -90
+        let arcStart = arcCenter - (actualArcRange / 2)
+        
+        // Calculate angle for this beat
+        let angle = arcStart + actualSpacing * CGFloat(beat)
+        
+        // Convert to radians
+        let radians = angle * .pi / 180
+        
+        // Calculate position
+        let x = cos(radians) * indicatorRadius
+        let y = sin(radians) * indicatorRadius
+        
+        // Center point
+        let centerX = UIScreen.main.bounds.width / 2
+        return CGPoint(x: centerX + x, y: 150 + y)
+    }
+        
     /// Determines which icon to show on the record button based on recording state
     private var recordButtonIcon: String {
         if !recordingManager.isRecording {
@@ -415,6 +471,39 @@ struct ToolButton: View {
         .buttonStyle(.plain)
     }
 }
+    
+// MARK: - Beat Indicator Positioning
+
+struct BeatIndicator: View {
+    let beatNumber: Int
+    let isActive: Bool
+    let isAccent: Bool
+    
+    var body: some View {
+        ZStack {
+            // Background circle
+            Circle()
+                .fill(isActive ? Color.noctuneAccent : Color.noctuneSurface)
+                .frame(width: 40, height: 40)
+            
+            // Outer glow when active
+            if isActive {
+                Circle()
+                    .fill(Color.noctuneAccent.opacity(0.3))
+                    .frame(width: 50, height: 50)
+                    .blur(radius: 8)
+            }
+            
+            // Beat number
+            Text("\(beatNumber)")
+                .font(.system(size: 18, weight: isAccent ? .bold : .semibold, design: .rounded))
+                .foregroundColor(isActive ? .noctuneOnAccent : .noctuneOnSurface.opacity(0.6))
+        }
+        .scaleEffect(isActive ? 1.1 : 1.0)
+        .animation(.spring(response: 0.2, dampingFraction: 0.6), value: isActive)
+    }
+}
+
 
 // MARK: - Preview
 

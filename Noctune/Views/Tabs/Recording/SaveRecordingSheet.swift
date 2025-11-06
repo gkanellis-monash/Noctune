@@ -8,6 +8,12 @@
 
 import SwiftUI
 
+extension SaveRecordingSheet.SaveOption: SegmentDisplayable {
+    var displayContent: AnyView {
+        AnyView(Text(rawValue))
+    }
+}
+
 struct SaveRecordingSheet: View {
     let instrument: Instrument
     let recordingDuration: TimeInterval
@@ -280,7 +286,9 @@ struct SaveRecordingSheet: View {
             
             onSaveSuccess()
             
-            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                dismiss()
+            }
             
         } catch {
             errorMessage = "Failed to save recording: \(error.localizedDescription)"

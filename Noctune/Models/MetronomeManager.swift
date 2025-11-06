@@ -32,7 +32,7 @@ class MetronomeEngine: ObservableObject {
         }
     }
     
-    @Published var subdivision: NoteSubdivision = .quarter {
+    @Published var subdivision: NoteSubdivision = .crotchet {
         didSet {
             if isPlaying {
                 restart()
@@ -78,10 +78,10 @@ class MetronomeEngine: ObservableObject {
     
     private var clicksPerBeat: Int {
         switch subdivision {
-        case .quarter: return 1
-        case .eighth: return 2
+        case .crotchet: return 1
+        case .quaver: return 2
         case .triplet: return 3
-        case .sixteenth: return 4
+        case .semiquaver: return 4
         }
     }
     
@@ -189,7 +189,7 @@ class MetronomeEngine: ObservableObject {
         
         return newBuffer
     }
-    // MARK: - 🎮 Playback Controls
+    // MARK: - Playback Controls
     
     func start() {
         guard !isPlaying else { return }
@@ -198,32 +198,35 @@ class MetronomeEngine: ObservableObject {
             return
         }
         
-        // Configure audio session
+        // Configure audio session FIRST
         configureAudioSession()
         
-        do {
-            engine.prepare()
-            try engine.start()
-            
-            // Store audio engine start time for sync
-            audioEngineStartTime = AVAudioTime(hostTime: mach_absolute_time())
-            
-            nextBeatToSchedule = 0
-            currentBeat = 0
-            playerNode.stop()
-            playerNode.reset()
-            
-            scheduleNextBeats()
-            playerNode.play()
-            
-            // Start sync timer (higher frequency for better accuracy)
-            startSyncTimer()
-            
-            isPlaying = true
-            print("▶️ Metronome started at \(bpm) BPM, \(timeSignature)")
-            
-        } catch {
-            print("❌ Failed to start metronome engine: \(error.localizedDescription)")
+        // Small delay to ensure audio session is ready
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            do {
+                self.engine.prepare()
+                try self.engine.start()
+                
+                // Store audio engine start time for sync
+                self.audioEngineStartTime = AVAudioTime(hostTime: mach_absolute_time())
+                
+                self.nextBeatToSchedule = 0
+                self.currentBeat = 0
+                self.playerNode.stop()
+                self.playerNode.reset()
+                
+                self.scheduleNextBeats()
+                self.playerNode.play()
+                
+                // Start sync timer
+                self.startSyncTimer()
+                
+                self.isPlaying = true
+                print("▶️ Metronome started at \(self.bpm) BPM, \(self.timeSignature)")
+                
+            } catch {
+                print("❌ Failed to start metronome engine: \(error.localizedDescription)")
+            }
         }
     }
     
@@ -314,6 +317,11 @@ class MetronomeEngine: ObservableObject {
     private func startSyncTimer() {
         syncTimer?.invalidate()
         
+        // Force initial beat update
+        DispatchQueue.main.async {
+            self.currentBeat = 1  // Start at beat 1
+        }
+        
         // Update every 50ms for smooth UI
         syncTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             self?.updateBeatFromAudioTimeline()
@@ -359,28 +367,19 @@ class MetronomeEngine: ObservableObject {
         let audioSession = AVAudioSession.sharedInstance()
         
         do {
-            // Always use .playAndRecord to be compatible with recording
-            var options: AVAudioSession.CategoryOptions = [.mixWithOthers]
-            
-            if isRecording {
-                // When recording: use earpiece (quieter, less bleed)
-                // User can still hear it, but mic picks up less
-                print("🎧 Routing metronome to earpiece (recording active)")
-                options.insert(.duckOthers)  // Slightly quieter to prioritize recording
-            } else {
-                // When not recording: use speaker (louder, better for practice)
-                print("🔊 Routing metronome to speaker (no recording)")
-                options.insert(.defaultToSpeaker)
-            }
-            
+            // Always use compatible settings
             try audioSession.setCategory(
                 .playAndRecord,
                 mode: .default,
-                options: options
+                options: [.mixWithOthers, .duckOthers, .defaultToSpeaker]
             )
-            try audioSession.setActive(true)
             
-            print("🔊 Audio session configured: recording=\(isRecording)")
+            // Only activate if not already active
+            if !audioSession.secondaryAudioShouldBeSilencedHint {
+                try audioSession.setActive(true, options: [])
+            }
+            
+            print("🔊 Audio session configured for metronome")
             
         } catch {
             print("❌ Failed to configure audio session: \(error.localizedDescription)")
@@ -403,9 +402,26 @@ class MetronomeEngine: ObservableObject {
         print("🎤 Recording stopped - restoring metronome routing")
         isRecording = false
         
-        // Reconfigure audio back to speaker
+        // If metronome is playing, just reconfigure audio (don't stop/start)
         if isPlaying {
+            print("🔄 Reconfiguring metronome audio after recording")
+            
+            // Reconfigure audio session without stopping playback
             configureAudioSession()
+            
+            // Small delay then ensure engine is running
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                if !self.engine.isRunning {
+                    // Only restart if engine actually stopped
+                    do {
+                        try self.engine.start()
+                        self.playerNode.play()
+                        print("✅ Metronome engine restarted")
+                    } catch {
+                        print("❌ Failed to restart engine: \(error)")
+                    }
+                }
+            }
         }
     }
     
