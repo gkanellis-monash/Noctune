@@ -11,10 +11,8 @@ import SwiftUI
 struct TunerModal: View {
     @Environment(\.dismiss) var dismiss
     
-    @State private var currentNote: String = "A"
-    @State private var currentOctave: Int = 4
-    @State private var cents: Double = 0  // -50 to +50 cents deviation
-    @State private var frequency: Double = 440.0
+    // Connect to TunerEngine singleton
+    @ObservedObject private var tuner = TunerEngine.shared
     
     var body: some View {
         ZStack {
@@ -46,16 +44,16 @@ struct TunerModal: View {
                 Spacer()
                 
                 // MARK: - Tuner Dial
-                TunerDialView(cents: cents)
+                TunerDialView(cents: tuner.cents)  // ← Access from tuner
                 
                 // MARK: - Note Display
                 VStack(spacing: 8) {
                     HStack(alignment: .top, spacing: 4) {
-                        Text(currentNote)
+                        Text(tuner.detectedNote)  // ← Access from tuner
                             .font(.system(size: 72, weight: .bold, design: .rounded))
                             .foregroundColor(.noctuneAccent)
                         
-                        Text("\(currentOctave)")
+                        Text("\(tuner.detectedOctave)")  // ← Access from tuner
                             .font(.system(size: 36, weight: .semibold))
                             .foregroundColor(.noctuneAccent.opacity(0.7))
                             .offset(y: 8)
@@ -65,7 +63,7 @@ struct TunerModal: View {
                         .font(.title3)
                         .foregroundColor(.noctuneOnSurface.opacity(0.7))
                     
-                    Text(String(format: "%.1f Hz", frequency))
+                    Text(String(format: "%.1f Hz", tuner.detectedFrequency))  // ← Access from tuner
                         .font(.subheadline)
                         .foregroundColor(.noctuneOnSurface.opacity(0.5))
                 }
@@ -75,14 +73,14 @@ struct TunerModal: View {
                 // MARK: - Tuning Indicator
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.down")
-                        .foregroundColor(cents < -5 ? .red : .clear)
+                        .foregroundColor(tuner.cents < -5 ? .red : .clear)
                     
                     Text(tuningStatus)
                         .font(.headline)
                         .foregroundColor(tuningStatusColor)
                     
                     Image(systemName: "arrow.up")
-                        .foregroundColor(cents > 5 ? .red : .clear)
+                        .foregroundColor(tuner.cents > 5 ? .red : .clear)
                 }
                 .padding()
                 .background(Color.noctuneSurface.opacity(0.5))
@@ -92,19 +90,19 @@ struct TunerModal: View {
             }
         }
         .onAppear {
-            // TODO: Start audio input for tuner
+            tuner.startListening()  // ← Start the tuner
         }
         .onDisappear {
-            // TODO: Stop audio input
+            tuner.stopListening()  // ← Stop the tuner
         }
     }
     
     // MARK: - Computed Properties
     
     private var accidentalText: String {
-        if abs(cents) < 5 {
+        if abs(tuner.cents) < 5 {
             return "In Tune"
-        } else if cents < 0 {
+        } else if tuner.cents < 0 {
             return "Flat"
         } else {
             return "Sharp"
@@ -112,9 +110,9 @@ struct TunerModal: View {
     }
     
     private var tuningStatus: String {
-        if abs(cents) < 5 {
+        if abs(tuner.cents) < 5 {
             return "Perfect!"
-        } else if abs(cents) < 15 {
+        } else if abs(tuner.cents) < 15 {
             return "Close"
         } else {
             return "Adjust"
@@ -122,9 +120,9 @@ struct TunerModal: View {
     }
     
     private var tuningStatusColor: Color {
-        if abs(cents) < 5 {
+        if abs(tuner.cents) < 5 {
             return .green
-        } else if abs(cents) < 15 {
+        } else if abs(tuner.cents) < 15 {
             return .yellow
         } else {
             return .red
@@ -139,54 +137,63 @@ struct TunerDialView: View {
     
     var body: some View {
         ZStack {
-            // Background arc
+            // MARK: - Static Reference Arc
             Circle()
                 .trim(from: 0.25, to: 0.75)
-                .stroke(Color.noctuneSurface, lineWidth: 20)
-                .frame(width: 200, height: 200)
+                .stroke(
+                    Color.noctuneSurface.opacity(0.3),
+                    style: StrokeStyle(
+                        lineWidth: 8,
+                        lineCap: .round
+                    )
+                )
+                .frame(width: 220, height: 220)
                 .rotationEffect(.degrees(90))
             
-            // Tuning indicator arc
-            Circle()
-                .trim(from: 0.25, to: 0.25 + tuningProgress)
-                .stroke(tuningColor, lineWidth: 20)
-                .frame(width: 200, height: 200)
-                .rotationEffect(.degrees(90))
-                .animation(.spring(), value: cents)
+            // MARK: - Tick Marks
+            ForEach(-5...5, id: \.self) { tick in
+                tickMark(for: tick)
+            }
             
-            // Center marker
+            // MARK: - Center Marker
             Rectangle()
-                .fill(Color.noctuneOnSurface)
-                .frame(width: 2, height: 30)
-                .offset(y: -100)
+                .fill(Color.green)
+                .frame(width: 3, height: 15)
+                .offset(y: -115)
             
-            // Needle
-            Rectangle()
-                .fill(Color.noctuneAccent)
-                .frame(width: 4, height: 80)
-                .offset(y: -40)
-                .rotationEffect(.degrees(needleAngle))
-                .animation(.spring(response: 0.3), value: cents)
+            // MARK: - Rotating Needle
+            ZStack {
+                // Needle body
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.noctuneAccent)
+                    .frame(width: 4, height: 90)
+                    .offset(y: -45)
+                
+                // Pivot circle at center
+                Circle()
+                    .fill(Color.noctuneAccent)
+                    .frame(width: 12, height: 12)
+            }
+            .rotationEffect(.degrees(needleAngle), anchor: .center)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: cents)
         }
     }
     
-    private var tuningProgress: Double {
-        let normalized = (cents + 50) / 100  // Convert -50...50 to 0...1
-        return normalized * 0.5  // Scale to 0...0.5 (half circle)
+    // MARK: - Helper Functions
+    
+    private func tickMark(for position: Int) -> some View {
+        let angle = Double(position) * 18
+        let isMajor = position == 0
+        
+        return Rectangle()
+            .fill(Color.noctuneOnSurface.opacity(isMajor ? 0.8 : 0.3))
+            .frame(width: 2, height: isMajor ? 12 : 6)
+            .offset(y: -110)
+            .rotationEffect(.degrees(angle))
     }
     
     private var needleAngle: Double {
-        return (cents / 50) * 90  // -90 to +90 degrees
-    }
-    
-    private var tuningColor: Color {
-        if abs(cents) < 5 {
-            return .green
-        } else if abs(cents) < 15 {
-            return .yellow
-        } else {
-            return .red
-        }
+        return (cents / 50) * 90
     }
 }
 
