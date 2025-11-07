@@ -109,6 +109,7 @@ struct MyPiecesView: View {
                 }
             }
         }
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .alert(
             itemToDelete?.deleteConfirmationTitle ?? "Delete?",
             isPresented: $showingDeleteAlert

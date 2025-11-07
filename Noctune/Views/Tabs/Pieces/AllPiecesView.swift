@@ -138,6 +138,7 @@ struct AllPiecesView: View {
             .navigationTitle("Add Pieces")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .tabBar)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
     }
     
     // MARK: - API Methods

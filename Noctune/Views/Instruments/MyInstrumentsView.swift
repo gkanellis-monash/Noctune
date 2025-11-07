@@ -79,6 +79,7 @@ struct MyInstrumentsView: View {
                         }
                     }
                 }
+                .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
                 .background(Color.clear)
                 .scrollContentBackground(.hidden)
                 .background(Color.clear)

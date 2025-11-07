@@ -37,26 +37,52 @@ class NotificationManager: ObservableObject {
     }
     
     /// Request notification permission from user
-    func requestPermission() {
-        notificationCenter.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
+    func requestPermission(completion: ((Bool) -> Void)? = nil) {
+        notificationCenter.getNotificationSettings { [weak self] settings in
             DispatchQueue.main.async {
-                if let error = error {
-                    print("❌ Notification permission error: \(error.localizedDescription)")
-                    return
-                }
-                
-                self?.areNotificationsEnabled = granted
-                
-                if granted {
-                    print("✅ Notification permission granted")
+                switch settings.authorizationStatus {
+                case .notDetermined:
+                    // First time - show system alert
+                    self?.notificationCenter.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+                        DispatchQueue.main.async {
+                            if let error = error {
+                                print("❌ Notification permission error: \(error.localizedDescription)")
+                                self?.areNotificationsEnabled = false
+                                completion?(false)
+                                return
+                            }
+                            
+                            self?.areNotificationsEnabled = granted
+                            
+                            if granted {
+                                print("✅ Notification permission granted")
+                                self?.scheduleReminders()
+                            } else {
+                                print("⚠️ Notification permission denied")
+                            }
+                            
+                            completion?(granted)
+                        }
+                    }
+                    
+                case .denied:
+                    // User previously denied - show alert to go to Settings
+                    self?.areNotificationsEnabled = false
+                    completion?(false)
+                    
+                case .authorized, .provisional, .ephemeral:
+                    // Already authorized
+                    self?.areNotificationsEnabled = true
                     self?.scheduleReminders()
-                } else {
-                    print("⚠️ Notification permission denied")
+                    completion?(true)
+                    
+                @unknown default:
+                    self?.areNotificationsEnabled = false
+                    completion?(false)
                 }
             }
         }
     }
-    
     /// Disable all notifications
     func disableNotifications() {
         areNotificationsEnabled = false

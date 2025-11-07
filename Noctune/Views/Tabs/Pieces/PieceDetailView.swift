@@ -106,6 +106,7 @@ struct PieceDetailView: View {
         }
         .navigationTitle(currentPiece.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .alert(
             recordingToDelete?.deleteConfirmationTitle ?? "Delete Recording?",
             isPresented: $showingDeleteAlert

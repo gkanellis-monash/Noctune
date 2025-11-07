@@ -108,7 +108,7 @@ struct AddInstrumentView: View {
                     .foregroundColor(.noctuneOnSurface)
                 }
             }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         }
     }
 }

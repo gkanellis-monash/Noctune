@@ -80,6 +80,7 @@ struct AddSpecificPieceView: View {
         }
         .navigationTitle("Add \(piece.title)")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbar(.visible, for: .tabBar)
         .successToast(
             isPresented: $showingSuccessMessage,

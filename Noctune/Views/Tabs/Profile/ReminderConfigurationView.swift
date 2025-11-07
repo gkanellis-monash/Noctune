@@ -10,7 +10,10 @@ import SwiftUI
 struct ReminderConfigurationView: View {
     @StateObject private var notificationManager = NotificationManager.shared
     @Environment(\.dismiss) private var dismiss
+    
     @State private var showingTimePicker = false
+    @State private var showNotificationDeniedAlert = false
+
     
     var body: some View {
         NavigationStack {
@@ -48,7 +51,19 @@ struct ReminderConfigurationView: View {
                     }
                 }
             }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        }
+        .alert("Notifications Disabled", isPresented: $showNotificationDeniedAlert) {
+            Button("Open Settings") {
+                if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(settingsURL)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                notificationManager.areNotificationsEnabled = false
+            }
+        } message: {
+            Text("Notifications are disabled in Settings. Please enable them to receive practice reminders.")
         }
     }
     
@@ -74,7 +89,12 @@ struct ReminderConfigurationView: View {
                     .tint(.noctuneAccent)
                     .onChange(of: notificationManager.areNotificationsEnabled) { newValue in
                         if newValue {
-                            notificationManager.requestPermission()
+                            notificationManager.requestPermission { granted in
+                                if !granted {
+                                    // Show alert to go to Settings
+                                    showNotificationDeniedAlert = true
+                                }
+                            }
                         } else {
                             notificationManager.disableNotifications()
                         }
