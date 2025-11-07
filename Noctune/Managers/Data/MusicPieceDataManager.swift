@@ -59,8 +59,6 @@ class MusicPieceDataManager: ObservableObject, DataManager {
     }
     
     /// Delete all pieces for a specific instrument (cascade deletion)
-    /// - Parameter instrumentId: The ID of the instrument whose pieces should be deleted
-    /// - Returns: Number of pieces deleted
     @discardableResult
     func deleteAllPieces(for instrumentId: UUID) -> Int {
         let piecesToDelete = items.filter { $0.instrumentId == instrumentId }
@@ -304,4 +302,9 @@ extension MusicPieceDataManager {
         save()
         print("✅ Removed \(duplicates.count) duplicate piece(s)\n")
     }
+    
+    func pieces(for instrumentId: UUID) -> [MusicPiece] {
+        return items.filter { $0.instrumentId == instrumentId }
+    }
+
 }

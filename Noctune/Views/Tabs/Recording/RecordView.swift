@@ -238,6 +238,7 @@ struct RecordView: View {
     
         // Keep screen on while in RecordView
         .onAppear {
+            resetAudioSession()
             recordingManager.checkPermissions()
             print("📱 RecordView appeared - disabling screen auto-lock")
             UIApplication.shared.isIdleTimerDisabled = true
@@ -464,6 +465,21 @@ struct RecordView: View {
         let milliseconds = Int((time.truncatingRemainder(dividingBy: 1)) * 10)
         return String(format: "%02d:%02d.%01d", minutes, seconds, milliseconds)
     }
+    
+    private func resetAudioSession() {
+        Task {
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setActive(false)
+                try await Task.sleep(nanoseconds: 100_000_000) // 0.1s delay
+                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
+                try session.setActive(true)
+                print("✅ Audio session reset for recording")
+            } catch {
+                print("❌ Failed to reset audio session: \(error)")
+            }
+        }
+    }
 }
 
 // MARK: - Tool Button Component
@@ -528,17 +544,3 @@ struct BeatIndicator: View {
     }
 }
 
-
-// MARK: - Preview
-
-struct RecordView_Previews: PreviewProvider {
-    @Namespace static var previewNamespace
-    
-    static var previews: some View {
-        RecordView(
-            namespace: previewNamespace,
-            instrument: Instrument(name: "Piano", iconName: "pianokeys"),
-            preselectedPiece: nil
-        )
-    }
-}

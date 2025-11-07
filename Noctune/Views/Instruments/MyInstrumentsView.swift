@@ -14,7 +14,6 @@ struct MyInstrumentsView: View {
     @State private var selectedInstrument: Instrument?
     @State private var showingShakeDeleteAlert = false
     
-    // ✅ CHANGED: Now accesses .items property (protocol standard)
     @StateObject private var instrumentManager = InstrumentDataManager.shared
     
     // 3-column grid layout
@@ -32,7 +31,6 @@ struct MyInstrumentsView: View {
                 WaveBackgroundStatic()
                 
                 ScrollView {
-                    // ✅ CHANGED: Uses .items instead of .instruments
                     if instrumentManager.items.isEmpty {
                         // Empty state when no instruments saved
                         VStack(spacing: 20) {
@@ -53,13 +51,11 @@ struct MyInstrumentsView: View {
                         .padding(.top, 100)
                     } else {
                         // Show saved instruments
-                        // ✅ CHANGED: Uses .items instead of .instruments
                         LazyVGrid(columns: columns, spacing: 16) {
                             ForEach(instrumentManager.items) { instrument in
                                 InstrumentCardWithMenu(
                                     namespace: namespace,
                                     instrument: instrument,
-                                    // ✅ CHANGED: Uses .delete() instead of .deleteInstrument()
                                     onDelete: { instrumentManager.delete(instrument) },
                                     onSelect: {
                                         selectedInstrument = instrument
@@ -96,7 +92,6 @@ struct MyInstrumentsView: View {
         }
         .onShake {
             print("🪇 Shaking: Time to delete ALL instruments!")
-            // ✅ CHANGED: Uses .items instead of .instruments
             if !instrumentManager.items.isEmpty {
                 showingShakeDeleteAlert = true
             }
@@ -107,7 +102,6 @@ struct MyInstrumentsView: View {
                 deleteAllInstruments()
             }
         } message: {
-            // ✅ CHANGED: Uses .items instead of .instruments
             Text("This will permanently delete all \(instrumentManager.items.count) instrument\(instrumentManager.items.count == 1 ? "" : "s"), their pieces, and all recordings. This action cannot be undone.")
         }
     }
@@ -115,12 +109,10 @@ struct MyInstrumentsView: View {
     // MARK: - Actions
     
     private func deleteAllInstruments() {
-        // ✅ CHANGED: Uses .items instead of .instruments
         let instrumentsToDelete = instrumentManager.items
         
         withAnimation {
             for instrument in instrumentsToDelete {
-                // ✅ CHANGED: Uses .delete() instead of .deleteInstrument()
                 instrumentManager.delete(instrument)
                 print("✅ Deleted instrument: \(instrument.name)")
             }

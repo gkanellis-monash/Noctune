@@ -112,7 +112,7 @@ struct MainTabView: View {
             
             // MARK: - Profile Tab
             NavigationView {
-                ProfileView(namespace: namespace, instrument: instrument)
+                ProfileView()
             }
             .tabItem {
                 TabItemView(item: .profile, isSelected: selectedTab == .profile)

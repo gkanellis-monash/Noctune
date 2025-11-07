@@ -18,7 +18,7 @@ struct DeletableTableCell<Item: DeletableItem>: View {
     
     @State private var showingDeleteAlert = false
     
-    // MARK: - Initializer
+    // MARK: - Initialiser
     
     init(
         item: Item,

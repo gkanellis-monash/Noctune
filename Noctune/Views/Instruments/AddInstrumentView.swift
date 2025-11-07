@@ -12,16 +12,8 @@ struct AddInstrumentView: View {
     @Environment(\.dismiss) var dismiss
     @State private var instrumentName: String = ""
     @State private var selectedIcon: String? = nil
-
-    // TODO: design custom icons later
-    // default is music note?
-    let iconOptions = [
-        "music.note", "pianokeys", "flute", "guitars", "trumpet",
-        "tuningfork", "metronome", "drumsticks", "music.quarternote.3",
-        "guitar", "pianokeys.inverse", "music.note.house", "music.note.list",
-        "waveform", "waveform.path.ecg", "music.mic", "mic.fill",
-        "speaker.wave.3", "airpods", "headphones"
-    ]
+    
+    let iconOptions = Instrument.availableIcons
     
     let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 5)
     
@@ -35,7 +27,7 @@ struct AddInstrumentView: View {
             iconName: iconName
         )
         
-        // ✅ CHANGED: Uses standardized protocol method
+        // Uses standardised protocol method
         _ = InstrumentDataManager.shared.add(newInstrument)
         
         print("Saved instrument: \(newInstrument.name)")
@@ -75,7 +67,8 @@ struct AddInstrumentView: View {
                                 Button(action: {
                                     selectedIcon = icon
                                 }) {
-                                    Image(systemName: icon)
+                                    Image(icon)
+                                        .renderingMode(.template)
                                         .resizable()
                                         .scaledToFit()
                                         .padding(15)

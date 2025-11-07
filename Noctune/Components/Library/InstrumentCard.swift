@@ -15,7 +15,8 @@ struct InstrumentCard: View {
     var body: some View {
         VStack (spacing: 8) {
             VStack {
-                Image(systemName: instrument.iconName)
+                Image(instrument.iconName)
+                    .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
                     .foregroundColor(.noctuneOnAccent)
