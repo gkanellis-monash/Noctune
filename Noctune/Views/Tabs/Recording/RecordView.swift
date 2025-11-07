@@ -24,6 +24,7 @@ struct RecordView: View {
     @State private var showingMetronome = false
     @State private var showingTuner = false
     @State private var showingSaveSheet = false
+    @State private var tunerMode: TunerMode = .radial
     
     @State private var showPermissionAlert = false
     @State private var showAutoPauseAlert = false
@@ -123,12 +124,12 @@ struct RecordView: View {
                                 Text("Discard")
                             }
                             .fontWeight(.semibold)
-                            .foregroundColor(.white)
+                            .foregroundColor(.noctuneOnAccent)
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(Color.red.opacity(0.8))
+                            .background(Color.noctuneDanger)
                             .cornerRadius(25)
-                            .shadow(color: Color.red.opacity(0.2), radius: 8, x: 0, y: 4)
+                            .shadow(color: Color.noctuneTitle.opacity(0.2), radius: 8, x: 0, y: 4)
                         }
                         
                         // Save Recording Button
@@ -159,7 +160,7 @@ struct RecordView: View {
             MetronomeModal(metronome: metronome)
         }
         .sheet(isPresented: $showingTuner) {
-            TunerModal()
+            TunerModal(selectedMode: $tunerMode)
         }
         .sheet(isPresented: $showingSaveSheet, onDismiss: {
             // Only clean up if recording was actually saved
@@ -243,6 +244,9 @@ struct RecordView: View {
             if metronome.isPlaying {
                 metronome.stop()
             }
+            
+            // Reset tuner mode for next session
+            tunerMode = .radial
             
             // clear preselection when leaving RecordView
             recordingContext.clearPreselection()

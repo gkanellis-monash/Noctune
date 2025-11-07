@@ -22,6 +22,8 @@ class TunerEngine: ObservableObject {
     @Published private(set) var detectedOctave: Int = 4
     @Published private(set) var cents: Double = 0.0
     
+    @Published private(set) var permissionGranted: Bool = false
+    
     private var frequencyHistory: [Double] = []
     private let smoothingFrames = 3  // Average over 3 frames
     
@@ -46,6 +48,61 @@ class TunerEngine: ObservableObject {
         // Clean up FFT resources
         if let setup = fftSetup {
             vDSP_destroy_fftsetup(setup)
+        }
+    }
+    
+    // MARK: - Permission Checking
+
+    /// Check microphone permission status
+    func checkPermissions() {
+        if #available(iOS 17.0, *) {
+            // iOS 17+ uses AVAudioApplication
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted:
+                updatePublishedProperty(\.permissionGranted, to: true)
+                print("🎤 TunerEngine: Microphone permission granted")
+                
+            case .denied:
+                updatePublishedProperty(\.permissionGranted, to: false)
+                print("❌ TunerEngine: Microphone permission denied")
+                
+            case .undetermined:
+                print("❓ TunerEngine: Microphone permission not yet requested")
+                AVAudioApplication.requestRecordPermission { [weak self] granted in
+                    DispatchQueue.main.async {
+                        self?.permissionGranted = granted
+                        print(granted ? "✅ TunerEngine: Permission granted" : "❌ TunerEngine: Permission denied")
+                    }
+                }
+                
+            @unknown default:
+                updatePublishedProperty(\.permissionGranted, to: false)
+                print("⚠️ TunerEngine: Unknown permission status")
+            }
+        } else {
+            // Fallback for iOS 16 and earlier
+            switch AVAudioSession.sharedInstance().recordPermission {
+            case .granted:
+                updatePublishedProperty(\.permissionGranted, to: true)
+                print("🎤 TunerEngine: Microphone permission granted")
+                
+            case .denied:
+                updatePublishedProperty(\.permissionGranted, to: false)
+                print("❌ TunerEngine: Microphone permission denied")
+                
+            case .undetermined:
+                print("❓ TunerEngine: Microphone permission not yet requested")
+                AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
+                    DispatchQueue.main.async {
+                        self?.permissionGranted = granted
+                        print(granted ? "✅ TunerEngine: Permission granted" : "❌ TunerEngine: Permission denied")
+                    }
+                }
+                
+            @unknown default:
+                updatePublishedProperty(\.permissionGranted, to: false)
+                print("⚠️ TunerEngine: Unknown permission status")
+            }
         }
     }
     

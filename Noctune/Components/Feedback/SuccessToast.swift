@@ -22,7 +22,7 @@ struct SuccessToast: View {
             
             HStack {
                 Image(systemName: icon)
-                    .foregroundColor(.green)
+                    .foregroundColor(.noctuneSuccess)
                 Text(message)
                     .foregroundColor(.noctuneOnSurface)
                     .fontWeight(.semibold)
