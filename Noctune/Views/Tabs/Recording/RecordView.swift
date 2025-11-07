@@ -84,15 +84,37 @@ struct RecordView: View {
                     
                     Button(action: toggleRecording) {
                         ZStack {
-                            
                             Circle()
                                 .fill(Color.noctuneButtonBackground)
                                 .frame(width: 220, height: 220)
                                 .shadow(color: Color.noctuneTitle.opacity(0.2), radius: 60, x: 0, y: 4)
                             
-                            Image(systemName: recordButtonIcon)
-                                .font(.system(size: 100, weight: .bold))
-                                .foregroundColor(.noctuneAccent)
+                            // Custom record button design
+                            if !recordingManager.isRecording {
+                                // Not recording
+                                ZStack {
+                                    // Outer ring
+                                    Circle()
+                                        .stroke(Color.noctuneAccent, lineWidth: 6)
+                                        .frame(width: 100, height: 100)
+                                    
+                                    // Inner filled circle
+                                    Circle()
+                                        .fill(Color.noctuneAccent)
+                                        .frame(width: 70, height: 70)
+                                }
+                                .scaleEffect(pulseScale)
+                                .onAppear {
+                                    withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+                                        pulseScale = 1.05
+                                    }
+                                }
+                            } else {
+                                // Recording or paused - show icon
+                                Image(systemName: recordButtonIcon)
+                                    .font(.system(size: 100, weight: .bold))
+                                    .foregroundColor(.noctuneAccent)
+                            }
                         }
                     }
                     .buttonStyle(.plain)
@@ -220,12 +242,6 @@ struct RecordView: View {
             print("📱 RecordView appeared - disabling screen auto-lock")
             UIApplication.shared.isIdleTimerDisabled = true
             
-            //  Pre-warm audio recording system
-            Task {
-                try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default)
-                try? AVAudioSession.sharedInstance().setActive(true)
-            }
-            
             // clear preselection after it's been used
             // This ensures it's nil next time unless explicitly set again
             if preselectedPiece != nil {
@@ -266,6 +282,15 @@ struct RecordView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             print("🔄 App returned from background, re-checking permissions...")
             recordingManager.checkPermissions()
+        }
+        .onChange(of: recordingManager.isRecording) { oldValue, newValue in
+            // When returning to not-recording state, restart pulse
+            if !newValue {
+                pulseScale = 1.0
+                withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+                    pulseScale = 1.05
+                }
+            }
         }
     }
     

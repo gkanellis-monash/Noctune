@@ -18,25 +18,24 @@ class AppPrewarmingUtility {
     /// Call this once in NoctuneApp.init()
     static func prewarmAllSystems() {
         prewarmAudioSession()
+        prewarmPermissions()
         prewarmKeyboardSystem()
         prewarmRecordingSystem()
     }
     
     // MARK: - Audio Session Pre-warming
     private static func prewarmAudioSession() {
-        DispatchQueue.global(qos: .userInitiated).async {
-            let audioSession = AVAudioSession.sharedInstance()
-            do {
-                try audioSession.setCategory(
-                    .playAndRecord,
-                    mode: .default,
-                    options: [.mixWithOthers, .allowBluetoothA2DP, .defaultToSpeaker]
-                )
-                try audioSession.setActive(true, options: [])
-                print("✅ Audio session pre-warmed at app launch")
-            } catch {
-                print("⚠️ Failed to pre-warm audio session: \(error)")
-            }
+        let audioSession = AVAudioSession.sharedInstance()
+        do {
+            try audioSession.setCategory(
+                .playAndRecord,
+                mode: .default,
+                options: [.defaultToSpeaker, .allowBluetoothHFP]
+            )
+            try audioSession.setActive(true, options: [])
+            print("✅ Audio session pre-warmed at app launch")
+        } catch {
+            print("⚠️ Failed to pre-warm audio session: \(error)")
         }
     }
     
@@ -78,5 +77,15 @@ class AppPrewarmingUtility {
                 tempRecordingManager.prewarmRecordingSystem()
             }
         }
+    }
+    
+    // MARK: - Permissions Pre-warming
+
+    private static func prewarmPermissions() {
+        // Check microphone permissions at app launch
+        let recordingManager = AudioRecordingManager()
+        recordingManager.checkPermissions()
+        
+        print("🎤 Microphone permissions checked at app launch")
     }
 }
