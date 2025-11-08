@@ -6,6 +6,7 @@
 
 import SwiftUI
 
+
 class MusicPieceDataManager: ObservableObject, DataManager {
     typealias Item = MusicPiece
     
@@ -112,23 +113,30 @@ class MusicPieceDataManager: ObservableObject, DataManager {
     }
     
     /// Create piece from API data
-    func addAPIPiece(_ apiPiece: APIPiece, to instrumentId: UUID) async -> Bool {
-        // Fetch composer details from API
-        var composerEpoch: String?
-        var composerBirth: String?
-        var composerDeath: String?
+    @MainActor
+    func addAPIPiece(_ apiPiece: APIPiece, to instrumentId: UUID) async throws -> Bool {
+        print("📝 addAPIPiece called")
+        print("   Title: \(apiPiece.title)")
+        print("   Composer: \(apiPiece.composerName)")
+        print("   Instrument: \(instrumentId)")
         
-        do {
-            let composers = try await OpenOpusService.shared.searchComposer(name: apiPiece.composerName)
-            if let composer = composers.first {
-                composerEpoch = composer.epoch
-                composerBirth = composer.birth
-                composerDeath = composer.death
-            }
-        } catch {
-            print("⚠️ Could not fetch composer details: \(error)")
+        // REMOVE MainActor.run - ObservableObject is already @MainActor
+        
+        // Check for duplicates
+        let existingPieces = items.filter { $0.instrumentId == instrumentId }
+        let newDuplicateKey = "\(apiPiece.title.lowercased())_\(apiPiece.composerName.lowercased())_\(instrumentId.uuidString)"
+        
+        let isDuplicate = existingPieces.contains { piece in
+            piece.duplicateCheckKey() == newDuplicateKey
         }
         
+        if isDuplicate {
+            print("⚠️ Duplicate piece detected: \(apiPiece.title)")
+            return false
+        }
+        
+        // Create new piece
+        print("🆕 Creating new MusicPiece...")
         let newPiece = MusicPiece(
             title: apiPiece.title,
             composer: apiPiece.composerName,
@@ -138,12 +146,33 @@ class MusicPieceDataManager: ObservableObject, DataManager {
             subtitle: apiPiece.subtitle,
             isPopular: apiPiece.popular == "1",
             isRecommended: apiPiece.recommended == "1",
-            composerEpoch: composerEpoch,
-            composerBirth: composerBirth,
-            composerDeath: composerDeath
+            composerEpoch: apiPiece.composerPeriod,
+            composerBirth: apiPiece.composerBirth,
+            composerDeath: apiPiece.composerDeath,
+            compositionYear: apiPiece.compositionYear,
+            key: apiPiece.key,
+            opusNumber: apiPiece.opusNumber,
+            instrumentation: apiPiece.instrumentationText,
+            composerNationality: apiPiece.composerNationality,
+            firstPerformance: apiPiece.firstPerformance,
+            firstPublication: apiPiece.firstPublication,
+            pieceStyle: apiPiece.pieceStyle,
+            extraInformation: apiPiece.extraInformation,
+            periodDescription: apiPiece.periodDescription
         )
         
-        return add(newPiece)
+        print("📊 MusicPiece created: \(newPiece.id)")
+        
+        // Add to items
+        items.append(newPiece)
+        print("📋 Added to items array (count: \(items.count))")
+        
+        // Save
+        save()
+        print("💾 Saved to disk")
+        
+        print("✅ Successfully added '\(newPiece.title)' to your pieces")
+        return true
     }
     
     /// Get all valid recording URLs (for orphan cleanup)
@@ -157,34 +186,7 @@ class MusicPieceDataManager: ObservableObject, DataManager {
         }
         return urls
     }
-    /// Debug method: Show all recordings across all pieces
-    func debugAllRecordings() {
-        print("\n🔍 DEBUG: All recordings in database:")
-        print(String(repeating: "=", count: 60))  // ✅ FIXED
-        
-        var totalRecordings = 0
-        
-        for piece in items {
-            if !piece.recordings.isEmpty {
-                print("\n📝 Piece: \(piece.title)")
-                print("   Composer: \(piece.composer)")
-                print("   Recordings: \(piece.recordings.count)")
-                
-                for (index, recording) in piece.recordings.enumerated() {
-                    let exists = RecordingFileManager.shared.recordingExists(at: recording.fileURL)
-                    let status = exists ? "✅ EXISTS" : "❌ MISSING"
-                    print("   \(index + 1). \(status) - \(recording.title)")
-                    print("      File: \(recording.fileURL.lastPathComponent)")
-                }
-                
-                totalRecordings += piece.recordings.count
-            }
-        }
-        
-        print("\n" + String(repeating: "=", count: 60))  // ✅ FIXED
-        print("📊 Total recordings in database: \(totalRecordings)")
-        print(String(repeating: "=", count: 60) + "\n")  // ✅ FIXED
-    }
+
 }
 
 // MARK: - Computed Properties (Backward Compatibility)
@@ -206,31 +208,6 @@ extension MusicPieceDataManager {
         add(piece)
     }
 
-    // MARK: - Debug Methods
-    
-    /// Debug method: Show all pieces in database
-    func debugAllPieces() {
-        print("\n🔍 DEBUG: All pieces in database:")
-        print(String(repeating: "=", count: 60))
-        
-        if items.isEmpty {
-            print("   (No pieces found)")
-        } else {
-            for (index, piece) in items.enumerated() {
-                print("\n\(index + 1). \(piece.title)")
-                print("   Composer: \(piece.composer)")
-                print("   Instrument ID: \(piece.instrumentId)")
-                print("   Custom: \(piece.isCustom ? "Yes" : "No")")
-                print("   Recordings: \(piece.recordings.count)")
-                print("   Date created: \(piece.dateCreated.formatted(date: .abbreviated, time: .shortened))")
-            }
-        }
-        
-        print("\n" + String(repeating: "=", count: 60))
-        print("📊 Total pieces: \(items.count)")
-        print(String(repeating: "=", count: 60) + "\n")
-    }
-    
     // MARK: - Cleanup Methods
     /// Remove pieces that belong to deleted instruments
     func removePiecesForDeletedInstruments() {
@@ -243,15 +220,12 @@ extension MusicPieceDataManager {
         let orphanedPieces = items.filter { !validInstrumentIds.contains($0.instrumentId) }
         
         if orphanedPieces.isEmpty {
-            print("   ✅ All pieces belong to existing instruments\n")
             return
         }
-        
-        print("   ⚠️ Found \(orphanedPieces.count) piece(s) for deleted instruments:")
-        
+                
         // Remove orphaned pieces
         for piece in orphanedPieces {
-            print("   🗑️ Removing: \(piece.title) (instrument no longer exists)")
+            print("🗑️ Removing: \(piece.title) (instrument no longer exists)")
             delete(piece)  // Uses existing delete method (cleans up recordings too)
         }
         
@@ -270,8 +244,8 @@ extension MusicPieceDataManager {
             let validRecordings = items[index].recordings.filter { recording in
                 let exists = RecordingFileManager.shared.recordingExists(at: recording.fileURL)
                 if !exists {
-                    print("   ⚠️ Removing: \(recording.title) from \(items[index].title)")
-                    print("      Missing file: \(recording.fileURL.lastPathComponent)")
+                    print("⚠️ Removing: \(recording.title) from \(items[index].title)")
+                    print("Missing file: \(recording.fileURL.lastPathComponent)")
                 }
                 return exists
             }
@@ -281,16 +255,10 @@ extension MusicPieceDataManager {
             
             if removedCount > 0 {
                 items[index].recordings = validRecordings
-                print("   🗑️ Removed \(removedCount) recording(s) from \(items[index].title)")
+                print("🗑️ Removed \(removedCount) recording(s) from \(items[index].title)")
             }
         }
         
-        if totalRemoved > 0 {
-            save()
-            print("\n✅ Database cleanup complete: Removed \(totalRemoved) entries for missing files\n")
-        } else {
-            print("\n✅ Database cleanup complete: All recording files exist\n")
-        }
     }
 
     /// Remove duplicate pieces (same title + composer + instrument)
@@ -305,25 +273,23 @@ extension MusicPieceDataManager {
             
             if seenKeys.contains(key) {
                 duplicates.append(piece)
-                print("   ⚠️ Found duplicate: \(piece.title) by \(piece.composer)")
+                print("⚠️ Found duplicate: \(piece.title) by \(piece.composer)")
             } else {
                 seenKeys.insert(key)
             }
         }
         
         if duplicates.isEmpty {
-            print("   ✅ No duplicates found\n")
             return
         }
         
         // Remove duplicates
         for duplicate in duplicates {
             items.removeAll { $0.id == duplicate.id }
-            print("   🗑️ Removed duplicate: \(duplicate.title)")
+            print("🗑️ Removed duplicate: \(duplicate.title)")
         }
         
         save()
-        print("✅ Removed \(duplicates.count) duplicate piece(s)\n")
     }
     
     func pieces(for instrumentId: UUID) -> [MusicPiece] {

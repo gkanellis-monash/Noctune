@@ -38,25 +38,34 @@ struct AddCustomPieceView: View {
                 // Notes Section
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Notes (Optional)")
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundColor(.noctuneOnSurface)
                         .padding(.leading, 4)
                     
-                    ZStack(alignment: .topLeading) {
-                        if notes.isEmpty {
-                            Text("Add practice notes, performance tips, or any reminders...")
-                                .foregroundColor(.noctuneOnSurface.opacity(0.4))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 12)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ZStack(alignment: .topLeading) {
+                            if notes.isEmpty {
+                                Text("Add any practice notes, general knowledge or fun facts about this piece...")
+                                    .foregroundColor(.noctuneOnSurface.opacity(0.4))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                            }
+                            
+                            TextEditor(text: $notes)
+                                .frame(minHeight: 80)
+                                .scrollContentBackground(.hidden)
+                                .foregroundColor(.noctuneOnSurface)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
                         }
-                        
-                        TextEditor(text: $notes)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 100)
-                            .padding(4)
-                            .background(Color.noctuneSurface)
-                            .cornerRadius(12)
-                            .foregroundColor(.noctuneOnPrimary)
+                        .background(
+                            RoundedRectangle(cornerRadius: 24)
+                                .fill(.ultraThinMaterial)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 24)
+                                        .fill(Color.noctuneSurface.opacity(0.9))
+                                )
+                        )
                     }
                 }
                 .padding(.horizontal, 24)

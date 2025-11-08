@@ -103,14 +103,25 @@ struct SaveRecordingSheet: View {
                         
                         // MARK: - Content Based on Selection
                         if saveOption == .existingPiece {
-                            DropdownPicker(
-                                items: instrumentPieces,
-                                selection: $selectedPiece,
-                                placeholder: "Select a piece...",
-                                titleKeyPath: \.title,
-                                subtitleKeyPath: \.composer
-                            )
-                            .padding(.horizontal)
+                            if instrumentPieces.count == 0 {
+                                DropdownPicker(
+                                    items: instrumentPieces,
+                                    selection: $selectedPiece,
+                                    placeholder: "No existing pieces, please create a new piece",
+                                    titleKeyPath: \.title,
+                                    subtitleKeyPath: \.composer
+                                )
+                                .padding(.horizontal)
+                            } else {
+                                DropdownPicker(
+                                    items: instrumentPieces,
+                                    selection: $selectedPiece,
+                                    placeholder: "Select a piece...",
+                                    titleKeyPath: \.title,
+                                    subtitleKeyPath: \.composer
+                                )
+                                .padding(.horizontal)
+                            }
                         } else {
                             newPieceSection
                         }

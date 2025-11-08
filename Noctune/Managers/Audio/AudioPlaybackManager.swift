@@ -41,7 +41,7 @@ class AudioPlaybackManager: NSObject, ObservableObject {
     // MARK: - Private Properties
     
     private var audioPlayer: AVAudioPlayer?
-    private var playbackTimer: Timer?  // ✅ Using existing timer, not progressTimer
+    private var playbackTimer: Timer? 
     
     // MARK: - Playback Controls
     

@@ -33,6 +33,18 @@ struct MusicPiece: Identifiable, Codable, Hashable {
     var composerBirth: String?
     var composerDeath: String?
     
+    var compositionYear: String?
+    var key: String?
+    var opusNumber: String?
+    var instrumentation: String?
+    var composerNationality: String?
+    
+    var firstPerformance: String?
+    var firstPublication: String?
+    var pieceStyle: String?
+    var extraInformation: String?
+    var periodDescription: String?
+    
     init(
         id: UUID = UUID(),
         title: String,
@@ -56,6 +68,18 @@ struct MusicPiece: Identifiable, Codable, Hashable {
         composerBirth: String? = nil,
         composerDeath: String? = nil,
         
+        compositionYear: String? = nil,
+        key: String? = nil,
+        opusNumber: String? = nil,
+        instrumentation: String? = nil,
+        composerNationality: String? = nil,
+        
+        firstPerformance: String? = nil,
+        firstPublication: String? = nil,
+        pieceStyle: String? = nil,
+        extraInformation: String? = nil,
+        periodDescription: String? = nil,
+        
     ) {
         self.id = id
         self.title = title
@@ -78,6 +102,18 @@ struct MusicPiece: Identifiable, Codable, Hashable {
         self.composerEpoch = composerEpoch
         self.composerBirth = composerBirth
         self.composerDeath = composerDeath
+        
+        self.compositionYear = compositionYear
+        self.key = key
+        self.opusNumber = opusNumber
+        self.instrumentation = instrumentation
+        self.composerNationality = composerNationality
+        
+        self.firstPerformance = firstPerformance
+        self.firstPublication = firstPublication
+        self.pieceStyle = pieceStyle
+        self.extraInformation = extraInformation
+        self.periodDescription = periodDescription
 
     }
     
@@ -165,18 +201,6 @@ extension MusicPiece {
         guard let birth = composerBirth, let death = composerDeath,
               let birthYear = Int(birth), let deathYear = Int(death) else { return nil }
         return deathYear - birthYear
-    }
-    
-    var epochDescription: String? {
-        guard let epoch = composerEpoch else { return nil }
-        switch epoch.lowercased() {
-        case "romantic": return "Romantic Era: Emphasized emotion and individualism"
-        case "baroque": return "Baroque Era: Ornate and elaborate musical style"
-        case "classical": return "Classical Era: Balance, clarity and restraint"
-        case "renaissance": return "Renaissance Era: Rebirth of artistic expression"
-        case "impressionist": return "Impressionist Era: Mood and atmosphere"
-        default: return epoch
-        }
     }
     
     var hasRecordings: Bool {

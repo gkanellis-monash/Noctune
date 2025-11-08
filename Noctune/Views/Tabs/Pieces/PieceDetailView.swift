@@ -26,6 +26,7 @@ struct PieceDetailView: View {
     @State private var recordingToDelete: Recording?
     @State private var showingDeleteAlert = false
     @State private var showingShakeDeleteAlert = false
+    @State private var isMetadataExpanded = false
     
     // Get the latest piece data with recordings
     private var currentPiece: MusicPiece {
@@ -50,7 +51,7 @@ struct PieceDetailView: View {
                 // MARK: - Metadata Section
                 if hasMetadata {
                     Section {
-                        PieceMetadataSection(piece: currentPiece)
+                        PieceMetadataDisplay(piece: currentPiece)
                     }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -63,74 +64,73 @@ struct PieceDetailView: View {
                 if !currentPiece.isCustom || (currentPiece.notes != nil && !currentPiece.notes!.isEmpty) {
                     Section {
                         VStack(alignment: .leading, spacing: 16) {
-                            // Library piece metadata (from API)
+                            // MARK: - API Metadata Section (Library Pieces)
                             if !currentPiece.isCustom {
-                                // Composer Info
-                                if let lifespan = currentPiece.composerLifespan {
-                                    MetadataRow(icon: "person.fill", label: "Composer", value: "\(currentPiece.composer) (\(lifespan))")
-                                }
-                                
-                                if let epochDesc = currentPiece.epochDescription {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        HStack {
-                                            Image(systemName: "clock.fill")
-                                                .foregroundColor(.noctuneAccent)
-                                                .frame(width: 20)
-                                            Text("Era")
-                                                .font(.caption)
-                                                .foregroundColor(.noctuneOnSurface.opacity(0.6))
+                                Section {
+                                    VStack(spacing: 0) {
+                                        // Header with toggle
+                                        Button {
+                                            withAnimation(.easeInOut(duration: 0.3)) {
+                                                isMetadataExpanded.toggle()
+                                            }
+                                        } label: {
+                                            HStack {
+                                                Text("Piece Information")
+                                                    .font(.headline)
+                                                    .foregroundColor(.noctuneOnSurface)
+                                                
+                                                Spacer()
+                                                
+                                                Image(systemName: "chevron.down")
+                                                    .font(.subheadline)
+                                                    .foregroundColor(.noctuneOnSurface.opacity(0.6))
+                                                    .rotationEffect(.degrees(isMetadataExpanded ? 0 : -90))
+                                            }
+                                            .padding()
+                                            .background(
+                                                ZStack {
+                                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                                        .fill(.ultraThinMaterial)
+                                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                                        .fill(Color.noctuneSurface.opacity(0.9))
+                                                }
+                                            )
                                         }
-                                        Text(epochDesc)
-                                            .font(.body)
-                                            .foregroundColor(.noctuneOnPrimary)
-                                    }
-                                }
-                                
-                                if let subtitle = currentPiece.subtitle {
-                                    MetadataRow(icon: "music.note", label: "Subtitle", value: subtitle)
-                                }
-                                
-                                if let genre = currentPiece.genre {
-                                    MetadataRow(icon: "music.quarternote.3", label: "Genre", value: genre)
-                                }
-                                
-                                HStack(spacing: 16) {
-                                    if currentPiece.isPopular == true {
-                                        HStack {
-                                            Image(systemName: "star.fill")
-                                                .foregroundColor(.noctuneAccent)
-                                            Text("Popular")
-                                                .font(.subheadline)
-                                                .foregroundColor(.noctuneOnPrimary)
-                                        }
-                                    }
-                                    
-                                    if currentPiece.isRecommended == true {
-                                        HStack {
-                                            Image(systemName: "hand.thumbsup.fill")
-                                                .foregroundColor(.noctuneAccent)
-                                            Text("Recommended")
-                                                .font(.subheadline)
-                                                .foregroundColor(.noctuneOnPrimary)
+                                        .buttonStyle(.plain)
+                                        
+                                        // Expandable content
+                                        if isMetadataExpanded {
+                                            PieceMetadataDisplay(piece: currentPiece)
+                                                .padding(.top, 12)
+                                                .transition(.opacity.combined(with: .move(edge: .top)))
                                         }
                                     }
                                 }
                             }
                             
-                            // Custom piece notes
+                            // MARK: - Custom Piece Notes
                             if currentPiece.isCustom, let notes = currentPiece.notes, !notes.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    HStack {
-                                        Image(systemName: "note.text")
-                                            .foregroundColor(.noctuneAccent)
-                                        Text("Notes")
-                                            .font(.headline)
-                                            .foregroundColor(.noctuneOnSurface)
-                                    }
+                                    Text("Notes")
+                                        .font(.headline)
+                                        .foregroundColor(.noctuneOnSurface)
+
                                     Text(notes)
                                         .font(.body)
                                         .foregroundColor(.noctuneOnPrimary)
+                                        .padding()
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(
+                                            ZStack {
+                                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                    .fill(.ultraThinMaterial)
+                                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                    .fill(Color.noctuneSurface.opacity(0.9))
+                                            }
+                                        )
                                 }
+
+
                             }
                         }
                         .padding()
@@ -241,26 +241,10 @@ struct PieceDetailView: View {
         print("📊 Total recordings: \(currentPiece.recordings.count)")
         
         for recording in currentPiece.recordings {
-            print("---")
-            print("📝 Title: \(recording.title)")
-            print("📁 File URL: \(recording.fileURL)")
-            print("📁 File path: \(recording.fileURL.path)")
+            print("    🎹 \(recording.title)")
+
         }
         
-        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        print("📂 Documents directory: \(documentsPath.path)")
-        
-        do {
-            let files = try FileManager.default.contentsOfDirectory(atPath: documentsPath.path)
-            print("📂 Files in documents:")
-            for file in files {
-                if file.hasSuffix(".m4a") {
-                    print("  🎵 \(file)")
-                }
-            }
-        } catch {
-            print("❌ Failed to list files: \(error)")
-        }
     }
     
     private func confirmDelete() {
@@ -307,26 +291,4 @@ struct PieceDetailView: View {
         print("🗑️ Deleted \(recordingsToDelete.count) recordings from \(currentPiece.title)")
     }
     
-    struct MetadataRow: View {
-        let icon: String
-        let label: String
-        let value: String
-        
-        var body: some View {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: icon)
-                    .foregroundColor(.noctuneAccent)
-                    .frame(width: 20)
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(label)
-                        .font(.caption)
-                        .foregroundColor(.noctuneOnSurface.opacity(0.6))
-                    Text(value)
-                        .font(.body)
-                        .foregroundColor(.noctuneOnPrimary)
-                }
-            }
-        }
-    }
 }

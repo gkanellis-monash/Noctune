@@ -103,7 +103,7 @@ struct MyPiecesView: View {
             }
             
             ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink(destination: AllPiecesView(instrument: instrument, namespace: namespace)) {
+                NavigationLink(destination: PieceSearchView(instrument: instrument, namespace: namespace)) {
                     Image(systemName: "plus")
                         .foregroundColor(.noctuneOnInfo)
                 }

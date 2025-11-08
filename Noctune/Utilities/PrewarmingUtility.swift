@@ -33,7 +33,7 @@ class AppPrewarmingUtility {
                 options: [.defaultToSpeaker, .allowBluetoothHFP]
             )
             try audioSession.setActive(true, options: [])
-            print("✅ Audio session pre-warmed at app launch")
+            print("✅ Audio session pre-warmed")
         } catch {
             print("⚠️ Failed to pre-warm audio session: \(error)")
         }
@@ -60,7 +60,7 @@ class AppPrewarmingUtility {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                     textField.resignFirstResponder()
                     textField.removeFromSuperview()
-                    print("⌨️ Keyboard system pre-warmed at app launch")
+                    print("⌨️ Keyboard system pre-warmed")
                 }
             }
         }
@@ -86,6 +86,6 @@ class AppPrewarmingUtility {
         let recordingManager = AudioRecordingManager()
         recordingManager.checkPermissions()
         
-        print("🎤 Microphone permissions checked at app launch")
+        print("🎤 Microphone permissions checked")
     }
 }

@@ -61,34 +61,49 @@ class AcknowledgmentsViewController: UIViewController {
     
     private let acknowledgments: [(title: String, description: String, license: String)] = [
         (
+            title: "Foundation",
+            description: "Apple's fundamental framework providing essential data types, collections, and operating system services including JSON encoding/decoding, file management, and date/time handling",
+            license: "Copyright © Apple Inc. All rights reserved."
+        ),
+        (
             title: "AVFoundation",
-            description: "Apple's framework for audio recording, playback, and processing",
+            description: "Apple's framework for audio recording, playback, audio engine management, and real-time audio processing",
             license: "Copyright © Apple Inc. All rights reserved."
         ),
         (
             title: "SwiftUI",
-            description: "Apple's declarative UI framework",
+            description: "Apple's declarative UI framework for building user interfaces across all Apple platforms",
             license: "Copyright © Apple Inc. All rights reserved."
         ),
         (
             title: "Charts",
-            description: "Apple's framework for data visualization",
+            description: "Apple's Swift framework for data visualization and practice statistics display",
             license: "Copyright © Apple Inc. All rights reserved."
         ),
         (
-            title: "vDSP",
-            description: "Accelerate framework's digital signal processing library for FFT-based pitch detection",
+            title: "Accelerate (vDSP)",
+            description: "Apple's Accelerate framework providing vDSP for FFT-based pitch detection and digital signal processing in the chromatic tuner",
             license: "Copyright © Apple Inc. All rights reserved."
         ),
         (
-            title: "OpenOpus API",
-            description: "Open source classical music metadata API",
-            license: "Open data, freely available for educational use"
+            title: "IMSLP API",
+            description: "International Music Score Library Project's MediaWiki API for classical music metadata, composer information, and piece details. Provides access to 680,000+ musical works.",
+            license: "Open data, freely available under Creative Commons license. IMSLP/Petrucci Music Library."
         ),
         (
             title: "SF Symbols",
-            description: "Apple's comprehensive icon library",
+            description: "Apple's comprehensive icon library providing over 5,000 symbols used throughout the application",
             license: "Copyright © Apple Inc. Subject to Xcode and Apple SDKs Agreement."
+        ),
+        (
+            title: "UserDefaults & FileManager",
+            description: "Apple's frameworks for data persistence and audio file management",
+            license: "Copyright © Apple Inc. All rights reserved."
+        ),
+        (
+            title: "Claude AI (Anthropic)",
+            description: "AI assistant used for development guidance, code architecture decisions, and implementation support throughout the project development lifecycle",
+            license: "Development assistance provided by Anthropic PBC."
         )
     ]
     
@@ -117,7 +132,7 @@ class AcknowledgmentsViewController: UIViewController {
         // Configure stack view
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
-        stackView.spacing = 20  // ← Reduced from 24 to 20 for consistency
+        stackView.spacing = 20  
         stackView.alignment = .fill
         contentView.addSubview(stackView)
         

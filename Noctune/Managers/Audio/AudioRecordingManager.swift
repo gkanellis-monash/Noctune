@@ -62,7 +62,7 @@ class AudioRecordingManager: NSObject, ObservableObject {
                 let tempRecorder = try AVAudioRecorder(url: tempURL, settings: self.audioSettings)
                 tempRecorder.prepareToRecord()
                 
-                // Brief recording to fully initialize pipeline
+                // Brief recording to fully initialise pipeline
                 tempRecorder.record()
                 Thread.sleep(forTimeInterval: 0.05)
                 tempRecorder.stop()

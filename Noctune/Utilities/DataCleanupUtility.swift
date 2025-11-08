@@ -13,10 +13,6 @@ class DataCleanupUtility {
     static func previewOrphanedRecordings() {
         print("🔍 PREVIEW MODE: Checking for orphaned files...")
         
-        MusicPieceDataManager.shared.debugAllPieces()
-        MusicPieceDataManager.shared.debugAllRecordings()
-
-        
         let allFiles = RecordingFileManager.shared.getAllRecordingFiles()
         let validURLs = MusicPieceDataManager.shared.getAllValidRecordingURLs()
         let validPaths = Set(validURLs.map { $0.standardizedFileURL.path })
@@ -61,16 +57,10 @@ class DataCleanupUtility {
         
         // Get updated list of valid recordings (after database cleanup)
         let validURLs = MusicPieceDataManager.shared.getAllValidRecordingURLs()
-        print("📊 Found \(validURLs.count) valid recording(s) in database")
         
         // Delete orphaned files from disk
         let deletedCount = RecordingFileManager.shared.cleanupOrphanedFiles(validURLs: validURLs)
         
-        if deletedCount > 0 {
-            print("✅ Cleanup complete: Removed \(deletedCount) orphaned file(s)")
-        } else {
-            print("✅ Cleanup complete: No orphaned files found")
-        }
     }
     
     /// Get statistics about current storage usage
@@ -91,9 +81,9 @@ class DataCleanupUtility {
         let totalSize = RecordingFileManager.shared.totalRecordingSize()
         
         print("📊 Storage Statistics:")
-        print("   Total files: \(allFiles.count)")
-        print("   Valid recordings: \(validURLs.count)")
-        print("   Orphaned files: \(orphanedCount)")
-        print("   Total size: \(RecordingFileManager.shared.formatFileSize(totalSize))")
+        print("    - Total files: \(allFiles.count)")
+        print("    - Valid recordings: \(validURLs.count)")
+        print("    - Orphaned files: \(orphanedCount)")
+        print("    - Total size: \(RecordingFileManager.shared.formatFileSize(totalSize))")
     }
 }

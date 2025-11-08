@@ -104,7 +104,7 @@ class MetronomeEngine: ObservableObject {
         }
     }
     
-    // MARK: - Initialization
+    // MARK: - Initialisation
 
     init() {
         setupAudioEngine()
@@ -458,7 +458,6 @@ class MetronomeEngine: ObservableObject {
     
     private func scheduleNextBeat() {
         guard shouldContinueScheduling else {
-            print("🛑 Skipping beat schedule - metronome stopping")
             return  // early exit if stopping
         }
         

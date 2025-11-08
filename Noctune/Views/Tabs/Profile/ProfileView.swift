@@ -229,7 +229,7 @@ struct ProfileView: View {
             HStack {
                 Image(systemName: "heart.fill")
                     .foregroundColor(.noctuneOnLanding)
-                Text("Acknowledgments & Licenses")
+                Text("About Page")
                     .foregroundColor(.noctuneOnSurface)
                 Spacer()
                 Image(systemName: "chevron.right")
