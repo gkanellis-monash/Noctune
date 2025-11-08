@@ -112,20 +112,33 @@ class TunerEngine: ObservableObject {
     func startListening() {
         guard !isListening else { return }
         
-        do {
-            try setupAudioSession()
-            
-            // Remove any existing tap before installing new one
-            removeTapIfNeeded()
-            
-            installAudioTap()
-            try audioEngine.start()
-            
-            updatePublishedProperty(\.isListening, to: true)
-            
-            print("🎤 TunerEngine: Started listening")
-        } catch {
-            print("❌ TunerEngine: Failed to start - \(error.localizedDescription)")
+        // Prevent double-start
+        guard !isListening else {
+            print("⚠️ TunerEngine: Already listening, ignoring start request")
+            return
+        }
+        
+        Task {
+            do {
+                // Request tuner capability - coordinator handles combinations
+                try await AudioCoordinator.shared.requestCapability(.tuner)
+                
+                // Remove any existing tap before installing new one
+                await MainActor.run {
+                    self.removeTapIfNeeded()
+                    self.installAudioTap()
+                    
+                    do {
+                        try self.audioEngine.start()
+                        self.updatePublishedProperty(\.isListening, to: true)
+                        print("🎤 TunerEngine: Started listening")
+                    } catch {
+                        print("❌ TunerEngine: Failed to start engine - \(error)")
+                    }
+                }
+            } catch {
+                print("❌ TunerEngine: Failed to configure session - \(error)")
+            }
         }
     }
 
@@ -133,12 +146,24 @@ class TunerEngine: ObservableObject {
     func stopListening() {
         guard isListening else { return }
         
-        removeTapIfNeeded()
-        audioEngine.stop()
-        
+        // First update state to prevent re-entry
         updatePublishedProperty(\.isListening, to: false)
         
-        print("🎤 TunerEngine: Stopped listening")
+        // Then clean up audio
+        removeTapIfNeeded()
+        
+        // Stop engine and wait for it to fully release resources
+        if audioEngine.isRunning {
+            audioEngine.stop()
+            
+            // Give engine time to stop and release mic
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        
+        Task {
+            try? await AudioCoordinator.shared.releaseCapability(.tuner)
+            print("🎤 TunerEngine: Stopped listening and released capability")
+        }
     }
 
     // MARK: - Tap Management
@@ -151,25 +176,6 @@ class TunerEngine: ObservableObject {
         inputNode.removeTap(onBus: 0)
         
         print("🧹 Removed audio tap (if it existed)")
-    }
-    
-    // MARK: - Audio Session Setup
-    
-    private func setupAudioSession() throws {
-        let audioSession = AVAudioSession.sharedInstance()
-        
-        // Check if recording is already active
-        let currentCategory = audioSession.category
-        
-        if currentCategory == .playAndRecord {
-            print("🎤 Recording active - using existing .playAndRecord session for tuner")
-            try audioSession.setActive(true)
-        } else {
-            // No recording - safe to set .record mode
-            try audioSession.setCategory(.record, mode: .measurement, options: [])
-            try audioSession.setActive(true)
-            print("🎤 Audio session configured for recording")
-        }
     }
     
     // MARK: - Audio Tap Installation
@@ -186,7 +192,7 @@ class TunerEngine: ObservableObject {
             bufferSize: bufferSize,
             format: inputFormat
         ) { [weak self] buffer, time in
-            // This runs on AUDIO THREAD - keep it fast!
+            // on audio thread
             guard let self = self else { return }
             
             // Immediately move to background thread for processing

@@ -64,11 +64,9 @@ class AudioPlaybackManager: NSObject, ObservableObject {
         
         print("📁 Attempting to play file at: \(recording.fileURL.path)")
         
-        // Configure audio session for playback
-        let audioSession = AVAudioSession.sharedInstance()
+        // Request playback capability - coordinator handles session
         do {
-            try audioSession.setCategory(.playback, mode: .default)
-            try audioSession.setActive(true)
+            try AudioCoordinator.shared.requestCapabilitySync(.playback)
         } catch {
             print("❌ Audio session error: \(error)")
             throw PlaybackError.audioSessionFailed
@@ -138,8 +136,10 @@ class AudioPlaybackManager: NSObject, ObservableObject {
         currentRecordingID = nil
         stopTimer()
         
-        // Deactivate audio session
-        try? AVAudioSession.sharedInstance().setActive(false)
+        // Release playback capability
+        Task {
+            try? await AudioCoordinator.shared.releaseCapability(.playback)
+        }
         
         print("⏹️ Stopped playback")
     }
@@ -206,8 +206,10 @@ extension AudioPlaybackManager: AVAudioPlayerDelegate {
             self.currentTime = 0
             self.stopTimer()
             
-            // Deactivate audio session
-            try? AVAudioSession.sharedInstance().setActive(false)
+            // Release playback capability
+            Task {
+                try? await AudioCoordinator.shared.releaseCapability(.playback)
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ struct RecordView: View {
     var namespace: Namespace.ID
     let instrument: Instrument
     let preselectedPiece: MusicPiece?
-    
+        
     // Recording manager - handles all audio recording logic
     @StateObject private var recordingManager = AudioRecordingManager()
     
@@ -238,7 +238,6 @@ struct RecordView: View {
     
         // Keep screen on while in RecordView
         .onAppear {
-            resetAudioSession()
             recordingManager.checkPermissions()
             print("📱 RecordView appeared - disabling screen auto-lock")
             UIApplication.shared.isIdleTimerDisabled = true
@@ -256,6 +255,11 @@ struct RecordView: View {
             // Re-enable screen auto-lock when leaving
             print("📱 RecordView disappeared - re-enabling screen auto-lock")
             UIApplication.shared.isIdleTimerDisabled = false
+            
+            // Release recording capability
+            Task {
+                try? await AudioCoordinator.shared.releaseCapability(.recording)
+            }
             
             // Turn off metronome
             if metronome.isPlaying {
@@ -403,6 +407,11 @@ struct RecordView: View {
             recordingManager.isPaused = false
             recordingManager.recordingDuration = 0
         }
+        
+        // Release recording capability
+        Task {
+            try? await AudioCoordinator.shared.releaseCapability(.recording)
+        }
     }
     
     private func saveRecording() {
@@ -415,6 +424,11 @@ struct RecordView: View {
     private func handleScenePhaseChange(from oldPhase: ScenePhase, to newPhase: ScenePhase) {
         // Only care if we're currently recording
         guard recordingManager.isRecording else { return }
+        
+        // Release recording capability
+        Task {
+            try? await AudioCoordinator.shared.releaseCapability(.recording)
+        }
         
         switch newPhase {
         case .background:
@@ -466,20 +480,6 @@ struct RecordView: View {
         return String(format: "%02d:%02d.%01d", minutes, seconds, milliseconds)
     }
     
-    private func resetAudioSession() {
-        Task {
-            do {
-                let session = AVAudioSession.sharedInstance()
-                try session.setActive(false)
-                try await Task.sleep(nanoseconds: 100_000_000) // 0.1s delay
-                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
-                try session.setActive(true)
-                print("✅ Audio session reset for recording")
-            } catch {
-                print("❌ Failed to reset audio session: \(error)")
-            }
-        }
-    }
 }
 
 // MARK: - Tool Button Component

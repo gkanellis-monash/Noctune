@@ -24,7 +24,7 @@ class TuningForkManager: ObservableObject {
     // MARK: - Audio Format
     private let sampleRate: Double = 44100.0
     
-    // MARK: - Initialization
+    // MARK: - Initialisation
     
     private init() {
         setupAudioEngine()
@@ -51,41 +51,34 @@ class TuningForkManager: ObservableObject {
         print("✅ TuningForkManager: Audio engine configured")
     }
     
-    // MARK: - Public Interface
-    
+    // MARK: - Tone Generation
     func startTone(frequency: Double) {
         currentFrequency = frequency
         
-        do {
-            let audioSession = AVAudioSession.sharedInstance()
-            
-            // Check if recording is active
-            let currentCategory = audioSession.category
-            
-            if currentCategory == .playAndRecord {
-                // Recording is active - don't change category, just activate
-                print("🎤 Recording active - using existing .playAndRecord session")
-                try audioSession.setActive(true)
-            } else {
-                // No recording - safe to set .playback
-                try audioSession.setCategory(.playback, mode: .default)
-                try audioSession.setActive(true)
-                print("🔊 Set audio session to .playback for tuning fork")
+        Task {
+            do {
+                // Request tuning fork capability - coordinator handles combinations
+                try await AudioCoordinator.shared.requestCapability(.tuningFork)
+                
+                await MainActor.run {
+                    do {
+                        if !self.audioEngine.isRunning {
+                            try self.audioEngine.start()
+                        }
+                        
+                        self.scheduleToneBuffer()
+                        self.playerNode.play()
+                        
+                        self.updatePublishedProperty(\.isPlaying, to: true)
+                        
+                        print("🔊 Playing tone: \(self.currentFrequency) Hz")
+                    } catch {
+                        print("❌ Failed to start tone: \(error)")
+                    }
+                }
+            } catch {
+                print("❌ Failed to request tuning fork: \(error)")
             }
-            
-            if !audioEngine.isRunning {
-                try audioEngine.start()
-            }
-            
-            scheduleToneBuffer()
-            playerNode.play()
-            
-            updatePublishedProperty(\.isPlaying, to: true)
-            
-            print("🔊 Playing tone: \(frequency) Hz")
-            
-        } catch {
-            print("❌ Failed to start tone: \(error.localizedDescription)")
         }
     }
     
@@ -109,25 +102,12 @@ class TuningForkManager: ObservableObject {
         
         updatePublishedProperty(\.isPlaying, to: false)
         
-        // Only deactivate if we're not recording
-        do {
-            let audioSession = AVAudioSession.sharedInstance()
-            
-            // Check if recording is still active
-            if audioSession.category == .playAndRecord {
-                // Recording is active - don't deactivate, just log
-                print("🔇 Tone stopped (keeping recording session active)")
-            } else {
-                // No recording - safe to deactivate
-                try audioSession.setActive(false, options: .notifyOthersOnDeactivation)
-                print("🔇 Tone stopped and audio session cleaned up")
-            }
-        } catch {
-            print("⚠️ Failed to cleanup audio session: \(error)")
+        Task {
+            try? await AudioCoordinator.shared.releaseCapability(.tuningFork)
+            print("🔇 Tone stopped")
         }
     }
-    
-    // MARK: - Tone Generation
+
     
     private func scheduleToneBuffer() {
         let buffer = generateSineWave(frequency: currentFrequency)

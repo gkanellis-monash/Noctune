@@ -74,7 +74,18 @@ struct AddInstrumentView: View {
                                             .scaledToFit()
                                             .padding(15)
                                             .frame(width: 60, height: 60)
-                                            .background(selectedIcon == icon ? Color.noctuneAccent : Color.noctuneSurface)
+                                            .background(
+                                                ZStack {
+                                                    if selectedIcon == icon {
+                                                        Color.noctuneAccent
+                                                    } else {
+                                                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                            .fill(.ultraThinMaterial)
+                                                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                            .fill(Color.noctuneSurface.opacity(0.6))
+                                                    }
+                                                }
+                                            )
                                             .cornerRadius(18)
                                             .foregroundColor(selectedIcon == icon ? .noctuneOnAccent : .noctuneOnSurface)
                                             .shadow(color: selectedIcon == icon ? Color.noctuneOnLanding.opacity(0.3) : .clear, radius: 4)
@@ -82,6 +93,7 @@ struct AddInstrumentView: View {
                                 }
                             }
                         }
+                        
                         
                         Spacer()
                         
@@ -92,7 +104,6 @@ struct AddInstrumentView: View {
                             isDisabled: !canSave,
                             action: saveInstrument
                         )
-                        .padding(.horizontal)
                         .padding(.top, 8)
                     }
                     .padding()

@@ -124,20 +124,6 @@ class MetronomeEngine: ObservableObject {
             }
         }
         
-        // Listen for recording state changes
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(recordingDidStart),
-            name: NSNotification.Name("RecordingDidStart"),
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(recordingDidStop),
-            name: NSNotification.Name("RecordingDidStop"),
-            object: nil
-        )
-        
         // Listen for keyboard to avoid lag
         NotificationCenter.default.addObserver(
             self,
@@ -299,12 +285,19 @@ class MetronomeEngine: ObservableObject {
         nextBeatToSchedule = 0
         
         do {
-            // Configure audio session BEFORE starting engine
-            configureAudioSession()
+            // Request metronome capability - coordinator handles combinations
+            let wasRunning = engine.isRunning
+            
+            try AudioCoordinator.shared.requestCapabilitySync(.metronome)
             
             // Engine operations on audio queue
-            engine.prepare()
-            try engine.start()
+            // Only restart engine if it wasn't already running
+            if !wasRunning {
+                engine.prepare()
+                try engine.start()
+            } else {
+                print("🎵 Engine already running - keeping it alive")
+            }
             
             // Audio scheduling
             playerNode.stop()
@@ -333,6 +326,13 @@ class MetronomeEngine: ObservableObject {
     
 
     func stop() {
+        let currentMode = AudioCoordinator.shared.getCurrentModeSync()
+        
+        if currentMode == .recordingWithMetronome {
+            print("⚠️ Waiting for recording to finish stopping...")
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        
         guard isPlaying else {
             print("⏹️ Stop called but not playing - ignoring")
             return
@@ -347,20 +347,25 @@ class MetronomeEngine: ObservableObject {
         audioQueue.async { [weak self] in
             guard let self = self else { return }
             
-            // Enter group FIRST
             self.stopGroup.enter()
             
-            // Ensure we always leave, even if something fails
+            // always leave, even if something fails
             defer {
                 print("⏹️ Stop cleanup complete - leaving stopGroup")
+                
+                do {
+                    try AudioCoordinator.shared.releaseCapabilitySync(.metronome)
+                    print("🎛️ Released metronome capability")
+                } catch {
+                    print("❌ Failed to release metronome capability: \(error)")
+                }
+                
                 self.stopGroup.leave()
             }
             
-            // Stop scheduling new beats FIRST
             self.shouldContinueScheduling = false
             print("🛑 Beat scheduling disabled")
             
-            // Stop the sync timer AND wait for it
             if let timer = self.syncTimer {
                 timer.cancel()
                 self.syncTimer = nil
@@ -374,14 +379,13 @@ class MetronomeEngine: ObservableObject {
             Thread.sleep(forTimeInterval: 0.15)
             print("⏹️ Audio pipeline drained")
             
-            // Now stop audio nodes
             self.playerNode.stop()
             print("⏹️ PlayerNode stopped")
             
             self.engine.stop()
             print("⏹️ Engine stopped")
             
-            // Reset remaining UI state - use ASYNC since not critical
+            // Reset remaining UI state
             DispatchQueue.main.async {
                 self.audioEngineStartTime = nil
                 self.currentBeat = 0
@@ -420,6 +424,27 @@ class MetronomeEngine: ObservableObject {
             self.start()
             self.isRestarting = false
             print("✅ Restart complete")
+        }
+    }
+    
+
+    /// Called when session mode changes but metronome should keep playing
+    func handleSessionChange() {
+        audioQueue.async { [weak self] in
+            guard let self = self, self.isPlaying else { return }
+            
+            print("🔄 Metronome: Handling session change while playing")
+            
+            // If engine stopped due to session change, restart it
+            if !self.engine.isRunning {
+                do {
+                    try self.engine.start()
+                    self.playerNode.play()
+                    print("✅ Metronome engine restarted after session change")
+                } catch {
+                    print("❌ Failed to restart metronome engine: \(error)")
+                }
+            }
         }
     }
     
@@ -521,69 +546,6 @@ class MetronomeEngine: ObservableObject {
             if newBeat != currentBeat {
                 // Use ASYNC for high-frequency updates - prevents blocking!
                 updatePublishedPropertyAsync(\.currentBeat, to: newBeat)
-            }
-        }
-    }
-    
-    // MARK: - Audio Session with Recording Coordination
-    private func configureAudioSession() {
-        let audioSession = AVAudioSession.sharedInstance()
-        
-        do {
-            // Set correct category based on recording state
-            if isRecording {
-                // Recording active: use playAndRecord to allow metronome + recording
-                try audioSession.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-                print("🔊 Audio session configured for recording + metronome (playAndRecord)")
-            } else {
-                // No recording: just playback
-                try audioSession.setCategory(.playback, mode: .default)
-                print("🔊 Audio session configured for metronome only (playback)")
-            }
-            
-            // Activate session
-            try audioSession.setActive(true, options: [])
-            
-        } catch {
-            print("❌ Failed to configure audio session: \(error.localizedDescription)")
-        }
-    }
-    
-    // MARK: - Recording State Observers
-    
-    @objc private func recordingDidStart() {
-        print("🎤 Recording started - adjusting metronome routing")
-        isRecording = true
-        
-        // Reconfigure audio to use earpiece
-        if isPlaying {
-            configureAudioSession()
-        }
-    }
-    
-    @objc private func recordingDidStop() {
-        print("🎤 Recording stopped - restoring metronome routing")
-        isRecording = false
-        
-        // If metronome is playing, just reconfigure audio (don't stop/start)
-        if isPlaying {
-            print("🔄 Reconfiguring metronome audio after recording")
-            
-            // Reconfigure audio session without stopping playback
-            configureAudioSession()
-            
-            // Small delay then ensure engine is running
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                if !self.engine.isRunning {
-                    // Only restart if engine actually stopped
-                    do {
-                        try self.engine.start()
-                        self.playerNode.play()
-                        print("✅ Metronome engine restarted")
-                    } catch {
-                        print("❌ Failed to restart engine: \(error)")
-                    }
-                }
             }
         }
     }

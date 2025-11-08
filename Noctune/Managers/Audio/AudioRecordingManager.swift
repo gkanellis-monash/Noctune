@@ -137,19 +137,13 @@ class AudioRecordingManager: NSObject, ObservableObject {
             throw RecordingError.permissionDenied
         }
         
-        // Audio session already configured at app launch
-        let audioSession = AVAudioSession.sharedInstance()
+        // Request recording capability - coordinator handles combinations
         do {
-            if !audioSession.secondaryAudioShouldBeSilencedHint {
-                try audioSession.setActive(true, options: [])
-            }
+            try AudioCoordinator.shared.requestCapabilitySync(.recording)
         } catch {
-            print("❌ Failed to activate audio session: \(error)")
+            print("❌ Failed to configure audio session: \(error)")
             throw RecordingError.recordingFailed
         }
-        
-        // Post notification after audio session is verified
-        NotificationCenter.default.post(name: NSNotification.Name("RecordingDidStart"), object: nil)
         
         // Create unique filename
         let filename = generateFilename()
@@ -244,22 +238,15 @@ class AudioRecordingManager: NSObject, ObservableObject {
             // Stop recorder
             self.audioRecorder?.stop()
             
-            // Notify metronome
-            DispatchQueue.main.async {
-                NotificationCenter.default.post(
-                    name: NSNotification.Name("RecordingDidStop"),
-                    object: nil
-                )
+            // Release recording capability - coordinator handles mode restoration
+            Task {
+                do {
+                    try await AudioCoordinator.shared.releaseCapability(.recording)
+                    print("🎛️ Recording stopped")
+                } catch {
+                    print("❌ Failed to release recording: \(error)")
+                }
             }
-            
-            // Deactivate audio session
-            try? AVAudioSession.sharedInstance().setActive(
-                false,
-                options: .notifyOthersOnDeactivation
-            )
-            
-            print("⏹️ Recording stopped: \(self.formatTime(self.recordingDuration))")
-            print("📁 Saved to: \(self.currentRecordingURL?.lastPathComponent ?? "unknown")")
         }
     }
     

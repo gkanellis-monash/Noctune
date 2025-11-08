@@ -17,9 +17,6 @@ struct TunerModal: View {
     
     @State private var showPermissionAlert = false
     
-    // rack if recording is active
-    @State private var isRecordingActive: Bool = false
-    
     @Binding var selectedMode: TunerMode
     
     var body: some View {
@@ -99,14 +96,6 @@ struct TunerModal: View {
             }
         }
         .onAppear {
-            // Check if recording is active
-            let audioSession = AVAudioSession.sharedInstance()
-            isRecordingActive = (audioSession.category == .playAndRecord)
-            
-            if isRecordingActive {
-                print("🎤 Tuner opened during active recording")
-            }
-            
             // Stop metronome to avoid audio session conflicts
             if metronome.isPlaying {
                 print("🎵 Auto-stopping metronome for tuner")
@@ -127,21 +116,6 @@ struct TunerModal: View {
             // Clean up audio
             tuner.stopListening()
             toneGenerator.stopTone()
-            
-            // Only cleanup if NOT recording
-            if !isRecordingActive {
-                cleanupAudioSession()
-            } else {
-                // restore the recording session
-                do {
-                    let audioSession = AVAudioSession.sharedInstance()
-                    try audioSession.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-                    try audioSession.setActive(true)
-                    print("🎤 Restored recording session after tuner close")
-                } catch {
-                    print("❌ Failed to restore recording session: \(error)")
-                }
-            }
         }
         .onChange(of: selectedMode) { oldValue, newValue in
             handleModeChange(from: oldValue, to: newValue)
@@ -158,35 +132,6 @@ struct TunerModal: View {
             
         } else {
             tuner.stopListening()
-            ensureAudioSessionForPlayback()
-        }
-    }
-    
-    // MARK: - Helper: Ensure Audio Session for Playback
-
-    private func ensureAudioSessionForPlayback() {
-        do {
-            let audioSession = AVAudioSession.sharedInstance()
-            
-            // Set category for playback (not recording)
-            try audioSession.setCategory(.playback, mode: .default)
-            try audioSession.setActive(true)
-            
-            print("🔊 Audio session activated for playback")
-        } catch {
-            print("❌ Failed to activate audio session for playback: \(error)")
-        }
-    }
-    
-    // MARK: - Audio Session Cleanup
-    
-    private func cleanupAudioSession() {
-        do {
-            let audioSession = AVAudioSession.sharedInstance()
-            try audioSession.setActive(false, options: .notifyOthersOnDeactivation)
-            print("🧹 Tuner audio session cleaned up")
-        } catch {
-            print("⚠️ Failed to cleanup audio session: \(error)")
         }
     }
     
@@ -219,3 +164,4 @@ struct TunerModal: View {
     }
     
 }
+
