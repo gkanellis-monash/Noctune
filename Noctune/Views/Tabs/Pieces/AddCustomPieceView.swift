@@ -10,24 +10,28 @@ import SwiftUI
 struct AddCustomPieceView: View {
     var namespace: Namespace.ID
     let instrument: Instrument
-    
-    @Environment(\.dismiss) var dismiss
-    @StateObject private var pieceDataManager = MusicPieceDataManager.shared
-    
-    // MARK: - State Variables
+
+    // Injected controller; parent owns lifecycle
+    @ObservedObject var controller: AddPieceController
+
+    // Event to bubble success to parent (parent decides dismissal)
+    var onSave: (() -> Void)?
+
+    // State
     @State private var pieceTitle = ""
     @State private var composer = ""
     @State private var notes: String = ""
     @State private var showingEmptyFieldAlert = false
     @State private var showingDuplicateAlert = false
     @State private var showingSuccessMessage = false
-    
+    @State private var showingErrorAlert = false
+    @State private var errorMessage = ""
+
     var body: some View {
         ZStack {
             WaveBackgroundStatic()
-            
+
             VStack(spacing: 24) {
-                // MARK: - Form Section
                 AddPieceForm(
                     title: $pieceTitle,
                     composer: $composer
@@ -35,13 +39,13 @@ struct AddCustomPieceView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 40)
 
-                // Notes Section
+                // Notes
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Notes (Optional)")
                         .font(.body)
                         .foregroundColor(.noctuneOnSurface)
                         .padding(.leading, 4)
-                    
+
                     VStack(alignment: .leading, spacing: 8) {
                         ZStack(alignment: .topLeading) {
                             if notes.isEmpty {
@@ -50,7 +54,7 @@ struct AddCustomPieceView: View {
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 12)
                             }
-                            
+
                             TextEditor(text: $notes)
                                 .frame(minHeight: 80)
                                 .scrollContentBackground(.hidden)
@@ -72,8 +76,7 @@ struct AddCustomPieceView: View {
                 .padding(.top, 8)
 
                 Spacer()
-                
-                // MARK: - Save Button
+
                 AccentButton(
                     title: "Add to My Pieces",
                     isDisabled: pieceTitle.isEmpty || composer.isEmpty,
@@ -100,41 +103,47 @@ struct AddCustomPieceView: View {
         } message: {
             Text("'\(pieceTitle)' by \(composer) is already in your \(instrument.name) pieces.")
         }
-    }
-    
-    // MARK: - Actions
-    
-    private func savePiece() {
-        let trimmedTitle = pieceTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedComposer = composer.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        
-        guard !trimmedTitle.isEmpty && !trimmedComposer.isEmpty else {
-            showingEmptyFieldAlert = true
-            return
+        .alert("Error Adding Piece", isPresented: $showingErrorAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(errorMessage)
         }
-        
-        let newPiece = MusicPiece(
-            title: trimmedTitle,
-            composer: trimmedComposer,
-            instrumentId: instrument.id,
-            isCustom: true,
-            notes: trimmedNotes.isEmpty ? nil : trimmedNotes
-        )
-        
-        let success = pieceDataManager.addPiece(newPiece)
-        
-        if success {
-            showingSuccessMessage = true
-            pieceTitle = ""
-            composer = ""
-            notes = ""
-            
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                dismiss()
+    }
+
+    // MARK: - Actions
+
+    private func savePiece() {
+        Task { @MainActor in
+            let result = await controller.saveCustomPiece(
+                title: pieceTitle,
+                composer: composer,
+                notes: notes,
+                instrumentId: instrument.id
+            )
+
+            switch result {
+            case .success:
+                showingSuccessMessage = true
+                pieceTitle = ""
+                composer = ""
+                notes = ""
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    onSave?()
+                }
+            case .duplicate:
+                showingDuplicateAlert = true
+            case .validation(let message):
+                // Keep your existing empty fields alert messaging
+                if message.contains("Please enter both") {
+                    showingEmptyFieldAlert = true
+                } else {
+                    errorMessage = message
+                    showingErrorAlert = true
+                }
+            case .failure(let message):
+                errorMessage = message
+                showingErrorAlert = true
             }
-        } else {
-            showingDuplicateAlert = true
         }
     }
 }
