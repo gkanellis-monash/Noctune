@@ -102,7 +102,7 @@ class AcknowledgmentsViewController: UIViewController {
         ),
         (
             title: "Claude AI (Anthropic)",
-            description: "AI assistant used for development guidance, code architecture decisions, and implementation support throughout the project development lifecycle",
+            description: "Code architecture decisions, brainstorming, and visual design support throughout the project development lifecycle",
             license: "Development assistance provided by Anthropic PBC."
         )
     ]
