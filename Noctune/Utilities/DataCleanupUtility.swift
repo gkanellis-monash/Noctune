@@ -59,7 +59,7 @@ class DataCleanupUtility {
         let validURLs = MusicPieceDataManager.shared.getAllValidRecordingURLs()
         
         // Delete orphaned files from disk
-        let deletedCount = RecordingFileManager.shared.cleanupOrphanedFiles(validURLs: validURLs)
+        let _ = RecordingFileManager.shared.cleanupOrphanedFiles(validURLs: validURLs)
         
     }
     

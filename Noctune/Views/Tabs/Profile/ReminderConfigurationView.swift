@@ -87,7 +87,8 @@ struct ReminderConfigurationView: View {
                 Toggle("", isOn: $notificationManager.areNotificationsEnabled)
                     .labelsHidden()
                     .tint(.noctuneAccent)
-                    .onChange(of: notificationManager.areNotificationsEnabled) { newValue in
+                    // iOS 17+ two-parameter onChange
+                    .onChange(of: notificationManager.areNotificationsEnabled) { _, newValue in
                         if newValue {
                             notificationManager.requestPermission { granted in
                                 if !granted {
@@ -277,10 +278,4 @@ struct DayToggleCell: View {
         }
         .buttonStyle(.plain)
     }
-}
-
-// MARK: - Preview
-
-#Preview {
-    ReminderConfigurationView()
 }

@@ -272,58 +272,68 @@ class TunerEngine: ObservableObject {
             print("❌ FFT setup not initialized")
             return []
         }
-        
+
         let n = Int(bufferSize)
         let halfN = n / 2
-        
-        // Ensure we have exactly the right number of samples
+
+        // Ensure exactly n samples
         var processedSamples = samples
         if samples.count < n {
-            // Pad with zeros if too short
             processedSamples += Array(repeating: 0.0, count: n - samples.count)
         } else if samples.count > n {
-            // Trim if too long
             processedSamples = Array(samples.prefix(n))
         }
-        
-        // Apply Hann window to reduce spectral leakage
+
+        // Window to reduce leakage
         let windowedSamples = applyHannWindow(to: processedSamples)
-        
-        // Prepare complex number structure for FFT
+
+        // Prepare split-complex storage
         var realParts = [Float](repeating: 0, count: halfN)
-        var imaginaryParts = [Float](repeating: 0, count: halfN)
-        
-        // Split samples into real/imaginary (deinterleaved format)
-        // Even indices → real, Odd indices → imaginary
+        var imagParts = [Float](repeating: 0, count: halfN)
+
+        // De-interleave: even → real, odd → imag (required by zrip)
         for i in 0..<halfN {
             realParts[i] = windowedSamples[i * 2]
-            imaginaryParts[i] = windowedSamples[i * 2 + 1]
+            imagParts[i] = windowedSamples[i * 2 + 1]
         }
-        
-        // Create complex buffer for vDSP
-        var complexBuffer = DSPSplitComplex(
-            realp: &realParts,
-            imagp: &imaginaryParts
-        )
-        
-        // Perform FFT (in-place)
-        vDSP_fft_zrip(
-            fftSetup,                    // FFT setup we created in init
-            &complexBuffer,              // Input/output buffer
-            1,                           // Stride (1 = use every sample)
-            log2n,                       // Size (log2 of buffer size)
-            FFTDirection(FFT_FORWARD)    // Forward transform (time → frequency)
-        )
-        
-        // Convert complex output to magnitudes
+
+        // Magnitude output
         var magnitudes = [Float](repeating: 0, count: halfN)
-        vDSP_zvabs(&complexBuffer, 1, &magnitudes, 1, vDSP_Length(halfN))
-        
-        // Scale magnitudes
-        // FFT output needs normalization
-        var scalingFactor = Float(2.0 / Float(n))
-        vDSP_vsmul(magnitudes, 1, &scalingFactor, &magnitudes, 1, vDSP_Length(halfN))
-        
+
+        realParts.withUnsafeMutableBufferPointer { realPtr in
+            imagParts.withUnsafeMutableBufferPointer { imagPtr in
+                var split = DSPSplitComplex(realp: realPtr.baseAddress!,
+                                            imagp: imagPtr.baseAddress!)
+
+                // In-place real FFT
+                vDSP_fft_zrip(fftSetup,
+                              &split,
+                              1,
+                              log2n,
+                              FFTDirection(FFT_FORWARD))
+
+                // |X|
+                magnitudes.withUnsafeMutableBufferPointer { magPtr in
+                    vDSP_zvabs(&split,
+                               1,
+                               magPtr.baseAddress!,
+                               1,
+                               vDSP_Length(halfN))
+                }
+            }
+        }
+
+        // Normalize magnitudes
+        var scale = Float(2.0 / Float(n))
+        magnitudes.withUnsafeMutableBufferPointer { magPtr in
+            vDSP_vsmul(magPtr.baseAddress!,
+                       1,
+                       &scale,
+                       magPtr.baseAddress!,
+                       1,
+                       vDSP_Length(halfN))
+        }
+
         return magnitudes
     }
 

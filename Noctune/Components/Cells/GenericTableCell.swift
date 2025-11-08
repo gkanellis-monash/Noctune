@@ -93,7 +93,7 @@ struct GenericTableCell<Item: ListDisplayable>: View {
                    .fill(.ultraThinMaterial)
                RoundedRectangle(cornerRadius: 24, style: .continuous)
                    .fill(Color.noctuneSurface.opacity(0.9))
-           }
+            }
         )
         .contentShape(Rectangle())
     }
