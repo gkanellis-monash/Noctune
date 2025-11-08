@@ -60,7 +60,12 @@ struct PieceSearchView: View {
                 
 
                 // MARK: - Add Custom Piece Button
-                NavigationLink(destination: AddCustomPieceView(namespace: namespace, instrument: instrument)) {
+                NavigationLink(
+                    destination: AddCustomPieceView(
+                                            namespace: namespace,
+                                            instrument: instrument
+                    )
+                ) {
                     Text("Add Custom Piece")
                         .fontWeight(.semibold)
                         .foregroundColor(.noctuneOnAccent)
@@ -198,19 +203,24 @@ struct SearchResultRow: View {
         HStack {
             Image(systemName: "music.note")
                 .font(.title3)
-                .foregroundColor(.noctuneAccent)
-                .frame(width: 40)
+                .foregroundColor(.noctuneOnLanding)
+                .frame(width: 40, height: 40)
+                .background(Color.noctuneOnLanding.opacity(0.1))
+                .cornerRadius(10)
             
             VStack(alignment: .leading, spacing: 4) {
                 Text(extractTitle(from: result.pageTitle))
                     .font(.body)
                     .fontWeight(.medium)
                     .foregroundColor(.noctuneOnSurface)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
                 
                 if let composer = extractComposer(from: result.pageTitle) {
                     Text(composer)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundColor(.noctuneOnSurface.opacity(0.7))
+                        .lineLimit(1)
                 }
             }
             
@@ -221,8 +231,14 @@ struct SearchResultRow: View {
                 .foregroundColor(.noctuneOnSurface.opacity(0.3))
         }
         .padding()
-        .background(Color.noctuneSurface)
-        .cornerRadius(24)
+        .background(
+            ZStack {
+               RoundedRectangle(cornerRadius: 24, style: .continuous)
+                   .fill(.ultraThinMaterial)
+               RoundedRectangle(cornerRadius: 24, style: .continuous)
+                   .fill(Color.noctuneSurface.opacity(0.9))
+           }
+        )
     }
     
     private func extractTitle(from pageTitle: String) -> String {

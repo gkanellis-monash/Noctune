@@ -69,10 +69,9 @@ struct MyPiecesView: View {
                             }
                             .opacity(0)
                             
-                            // Visible cell with chevron inside
                             GenericTableCell(
                                 item: piece,
-                                showChevron: true,  // ✅ Chevron inside the cell!
+                                showChevron: true,
                                 onTap: {
                                     selectedPiece = piece
                                 }

@@ -138,18 +138,3 @@ struct AddCustomPieceView: View {
         }
     }
 }
-
-// MARK: - Preview
-
-struct AddCustomPieceView_Previews: PreviewProvider {
-    @Namespace static var previewNamespace
-    
-    static var previews: some View {
-        NavigationView {
-            AddCustomPieceView(
-                namespace: previewNamespace,
-                instrument: Instrument(name: "Piano", iconName: "pianokeys")
-            )
-        }
-    }
-}
