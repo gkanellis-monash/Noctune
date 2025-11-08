@@ -96,38 +96,20 @@ struct AddSpecificPieceView: View {
     // MARK: - Actions
     
     private func addPieceToLibrary() {
-        let success = pieceDataManager.addAPIPiece(piece, to: instrument.id)
-        
-        if success {
-            showingSuccessMessage = true
+        Task {
+            let success = await pieceDataManager.addAPIPiece(piece, to: instrument.id)
             
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                dismiss()
+            await MainActor.run {
+                if success {
+                    showingSuccessMessage = true
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        dismiss()
+                    }
+                } else {
+                    showingDuplicateAlert = true
+                }
             }
-        } else {
-            showingDuplicateAlert = true
         }
-    }
-}
-
-// MARK: - Preview
-
-struct AddSpecificPieceView_Previews: PreviewProvider {
-    @Namespace static var previewNamespace
-    
-    static var previews: some View {
-        AddSpecificPieceView(
-            piece: APIPiece(
-                id: "1",
-                title: "Moonlight Sonata",
-                subtitle: "Piano Sonata No. 14 in C-sharp minor",
-                genre: "Keyboard",
-                popular: "1",
-                recommended: "1",
-                composerName: "Ludwig van Beethoven"
-            ),
-            instrument: Instrument(name: "Piano", iconName: "pianokeys"),
-            namespace: previewNamespace
-        )
     }
 }

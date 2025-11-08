@@ -211,7 +211,7 @@ struct MetronomeModal: View {
                     updateTimeSignature()
                 }
             }
-            .navigationTitle("Tuner")
+            .navigationTitle("Metronome")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -21,8 +21,17 @@ struct MusicPiece: Identifiable, Codable, Hashable {
     var difficulty: String?
     var notes: String?
     
+    var genre: String?
+    var subtitle: String?
+    var isPopular: Bool?
+    var isRecommended: Bool?
+    
     // Recordings attached to this piece
     var recordings: [Recording]
+    
+    var composerEpoch: String?
+    var composerBirth: String?
+    var composerDeath: String?
     
     init(
         id: UUID = UUID(),
@@ -35,7 +44,18 @@ struct MusicPiece: Identifiable, Codable, Hashable {
         timeSignature: String? = nil,
         difficulty: String? = nil,
         notes: String? = nil,
-        recordings: [Recording] = []
+        
+        genre: String? = nil,
+        subtitle: String? = nil,
+        isPopular: Bool? = nil,
+        isRecommended: Bool? = nil,
+        
+        recordings: [Recording] = [],
+        
+        composerEpoch: String? = nil,
+        composerBirth: String? = nil,
+        composerDeath: String? = nil,
+        
     ) {
         self.id = id
         self.title = title
@@ -47,7 +67,18 @@ struct MusicPiece: Identifiable, Codable, Hashable {
         self.timeSignature = timeSignature
         self.difficulty = difficulty
         self.notes = notes
+        
+        self.genre = genre
+        self.subtitle = subtitle
+        self.isPopular = isPopular
+        self.isRecommended = isRecommended
+        
         self.recordings = recordings
+        
+        self.composerEpoch = composerEpoch
+        self.composerBirth = composerBirth
+        self.composerDeath = composerDeath
+
     }
     
     // For backward compatibility - deprecated property name
@@ -124,8 +155,43 @@ extension MusicPiece: SaveableItem {
     }
 }
 
-extension MusicPiece: AudioContent {
-    // recordings property already exists
-    // hasRecordings, totalRecordingDuration, recordingCount, recordingCountText
-    // come from AudioContent protocol extension
+extension MusicPiece {
+    var composerLifespan: String? {
+        guard let birth = composerBirth, let death = composerDeath else { return nil }
+        return "\(birth)–\(death)"
+    }
+    
+    var composerAge: Int? {
+        guard let birth = composerBirth, let death = composerDeath,
+              let birthYear = Int(birth), let deathYear = Int(death) else { return nil }
+        return deathYear - birthYear
+    }
+    
+    var epochDescription: String? {
+        guard let epoch = composerEpoch else { return nil }
+        switch epoch.lowercased() {
+        case "romantic": return "Romantic Era: Emphasized emotion and individualism"
+        case "baroque": return "Baroque Era: Ornate and elaborate musical style"
+        case "classical": return "Classical Era: Balance, clarity and restraint"
+        case "renaissance": return "Renaissance Era: Rebirth of artistic expression"
+        case "impressionist": return "Impressionist Era: Mood and atmosphere"
+        default: return epoch
+        }
+    }
+    
+    var hasRecordings: Bool {
+        !recordings.isEmpty
+    }
+    
+    var totalRecordingDuration: TimeInterval {
+        recordings.reduce(0) { $0 + $1.duration }
+    }
+    
+    var recordingCount: Int {
+        recordings.count
+    }
+    
+    var recordingCountText: String {
+        "\(recordingCount) recording\(recordingCount == 1 ? "" : "s")"
+    }
 }

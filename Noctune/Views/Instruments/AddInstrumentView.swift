@@ -42,57 +42,61 @@ struct AddInstrumentView: View {
                 WaveBackgroundStatic()
                     .ignoresSafeArea()
                 
-                VStack(alignment: .leading, spacing: 24) {
-                    
-                    Spacer()
-                    
-                    // Instrument Name Input
-                    VStack(alignment: .leading, spacing: 8) {
-                        CustomTextField(
-                            title: "Name:",
-                            placeholder: "Add Instrument Name...",
-                            text: $instrumentName
-                        )
-                    }
-                    .padding(2)
-                    
-                    // Icon Selection Grid
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Icon:")
-                            .foregroundColor(.noctuneOnSurface)
-                            .font(.body)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                                                
+                        // Instrument Name Input
+                        VStack(alignment: .leading, spacing: 8) {
+                            CustomTextField(
+                                title: "Name:",
+                                placeholder: "Add Instrument Name...",
+                                text: $instrumentName
+                            )
+                        }
+                        .autocorrectionDisabled(true)
+                        .textInputAutocapitalization(.words)
+                        .padding(2)
                         
-                        LazyVGrid(columns: gridColumns, spacing: 10) {
-                            ForEach(iconOptions, id: \.self) { icon in
-                                Button(action: {
-                                    selectedIcon = icon
-                                }) {
-                                    Image(icon)
-                                        .renderingMode(.template)
-                                        .resizable()
-                                        .scaledToFit()
-                                        .padding(15)
-                                        .frame(width: 60, height: 60)
-                                        .background(selectedIcon == icon ? Color.noctuneAccent : Color.noctuneSurface)
-                                        .cornerRadius(18)
-                                        .foregroundColor(selectedIcon == icon ? .noctuneOnAccent : .noctuneOnSurface)
-                                        .shadow(color: selectedIcon == icon ? Color.noctuneOnLanding.opacity(0.3) : .clear, radius: 4)
+                        // Icon Selection Grid
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Icon:")
+                                .foregroundColor(.noctuneOnSurface)
+                                .font(.body)
+                            
+                            LazyVGrid(columns: gridColumns, spacing: 10) {
+                                ForEach(iconOptions, id: \.self) { icon in
+                                    Button(action: {
+                                        selectedIcon = icon
+                                    }) {
+                                        Image(icon)
+                                            .renderingMode(.template)
+                                            .resizable()
+                                            .scaledToFit()
+                                            .padding(15)
+                                            .frame(width: 60, height: 60)
+                                            .background(selectedIcon == icon ? Color.noctuneAccent : Color.noctuneSurface)
+                                            .cornerRadius(18)
+                                            .foregroundColor(selectedIcon == icon ? .noctuneOnAccent : .noctuneOnSurface)
+                                            .shadow(color: selectedIcon == icon ? Color.noctuneOnLanding.opacity(0.3) : .clear, radius: 4)
+                                    }
                                 }
                             }
                         }
+                        
+                        Spacer()
+                        
+                        // MARK: - Save Button
+                        AccentButton(
+                            title: "Save Instrument",
+                            icon: "checkmark.circle.fill",
+                            isDisabled: !canSave,
+                            action: saveInstrument
+                        )
+                        .padding(.horizontal)
+                        .padding(.top, 8)
                     }
-                    .padding(5)
-                    
-                    Spacer()
-                    
-                    // Save Button
-                    PrimaryButton(
-                        title: "Add to My Instruments",
-                        action: saveInstrument
-                    )
-                    .padding(16)
+                    .padding()
                 }
-                .padding()
             }
             .navigationTitle("Add Instrument")
             .navigationBarTitleDisplayMode(.inline)
@@ -111,12 +115,11 @@ struct AddInstrumentView: View {
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         }
     }
-}
-
-// MARK: - Preview
-
-struct AddInstrumentsView_Previews: PreviewProvider {
-    static var previews: some View {
-        AddInstrumentView()
+    
+    // MARK: - Computed Properties
+    
+    private var canSave: Bool {
+        return !instrumentName.trimmingCharacters(in: .whitespaces).isEmpty &&
+               selectedIcon != nil
     }
 }

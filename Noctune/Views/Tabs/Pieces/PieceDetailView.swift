@@ -60,9 +60,80 @@ struct PieceDetailView: View {
                 }
                 
                 // MARK: - Notes Section
-                if let notes = currentPiece.notes, !notes.isEmpty {
+                if !currentPiece.isCustom || (currentPiece.notes != nil && !currentPiece.notes!.isEmpty) {
                     Section {
-                        PieceNotesSection(notes: notes)
+                        VStack(alignment: .leading, spacing: 16) {
+                            // Library piece metadata (from API)
+                            if !currentPiece.isCustom {
+                                // Composer Info
+                                if let lifespan = currentPiece.composerLifespan {
+                                    MetadataRow(icon: "person.fill", label: "Composer", value: "\(currentPiece.composer) (\(lifespan))")
+                                }
+                                
+                                if let epochDesc = currentPiece.epochDescription {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        HStack {
+                                            Image(systemName: "clock.fill")
+                                                .foregroundColor(.noctuneAccent)
+                                                .frame(width: 20)
+                                            Text("Era")
+                                                .font(.caption)
+                                                .foregroundColor(.noctuneOnSurface.opacity(0.6))
+                                        }
+                                        Text(epochDesc)
+                                            .font(.body)
+                                            .foregroundColor(.noctuneOnPrimary)
+                                    }
+                                }
+                                
+                                if let subtitle = currentPiece.subtitle {
+                                    MetadataRow(icon: "music.note", label: "Subtitle", value: subtitle)
+                                }
+                                
+                                if let genre = currentPiece.genre {
+                                    MetadataRow(icon: "music.quarternote.3", label: "Genre", value: genre)
+                                }
+                                
+                                HStack(spacing: 16) {
+                                    if currentPiece.isPopular == true {
+                                        HStack {
+                                            Image(systemName: "star.fill")
+                                                .foregroundColor(.noctuneAccent)
+                                            Text("Popular")
+                                                .font(.subheadline)
+                                                .foregroundColor(.noctuneOnPrimary)
+                                        }
+                                    }
+                                    
+                                    if currentPiece.isRecommended == true {
+                                        HStack {
+                                            Image(systemName: "hand.thumbsup.fill")
+                                                .foregroundColor(.noctuneAccent)
+                                            Text("Recommended")
+                                                .font(.subheadline)
+                                                .foregroundColor(.noctuneOnPrimary)
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            // Custom piece notes
+                            if currentPiece.isCustom, let notes = currentPiece.notes, !notes.isEmpty {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Image(systemName: "note.text")
+                                            .foregroundColor(.noctuneAccent)
+                                        Text("Notes")
+                                            .font(.headline)
+                                            .foregroundColor(.noctuneOnSurface)
+                                    }
+                                    Text(notes)
+                                        .font(.body)
+                                        .foregroundColor(.noctuneOnPrimary)
+                                }
+                            }
+                        }
+                        .padding()
                     }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -70,7 +141,6 @@ struct PieceDetailView: View {
                     
                     dividerSection
                 }
-                
                 // MARK: - Recordings Section
                 RecordingsListSection(
                     piece: currentPiece,
@@ -235,5 +305,28 @@ struct PieceDetailView: View {
         }
         
         print("🗑️ Deleted \(recordingsToDelete.count) recordings from \(currentPiece.title)")
+    }
+    
+    struct MetadataRow: View {
+        let icon: String
+        let label: String
+        let value: String
+        
+        var body: some View {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: icon)
+                    .foregroundColor(.noctuneAccent)
+                    .frame(width: 20)
+                
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(label)
+                        .font(.caption)
+                        .foregroundColor(.noctuneOnSurface.opacity(0.6))
+                    Text(value)
+                        .font(.body)
+                        .foregroundColor(.noctuneOnPrimary)
+                }
+            }
+        }
     }
 }

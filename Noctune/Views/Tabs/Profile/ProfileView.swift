@@ -131,7 +131,7 @@ struct ProfileView: View {
                     x: .value("Date", dataPoint.date, unit: selectedTimeRange.calendarComponent),
                     y: .value("Minutes", dataPoint.minutes)
                 )
-                .foregroundStyle(Color.noctuneAccent.gradient)
+                .foregroundStyle(Color.noctuneAccent)
                 .cornerRadius(4)
             }
             .chartXAxis {

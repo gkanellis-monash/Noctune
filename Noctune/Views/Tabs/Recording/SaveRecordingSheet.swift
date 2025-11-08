@@ -52,7 +52,7 @@ struct SaveRecordingSheet: View {
         NavigationStack {
             ZStack {
                 Color.noctunePrimaryBackground
-                    .opacity(0.9)
+                    .opacity(0.7)
                     .ignoresSafeArea()
                 
                 ScrollView {
@@ -143,7 +143,7 @@ struct SaveRecordingSheet: View {
                     }
                 }
             }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
             .background(.ultraThinMaterial)
             .successToast(
                 isPresented: $showingSuccessMessage,

@@ -112,12 +112,35 @@ class MusicPieceDataManager: ObservableObject, DataManager {
     }
     
     /// Create piece from API data
-    func addAPIPiece(_ apiPiece: APIPiece, to instrumentId: UUID) -> Bool {
+    func addAPIPiece(_ apiPiece: APIPiece, to instrumentId: UUID) async -> Bool {
+        // Fetch composer details from API
+        var composerEpoch: String?
+        var composerBirth: String?
+        var composerDeath: String?
+        
+        do {
+            let composers = try await OpenOpusService.shared.searchComposer(name: apiPiece.composerName)
+            if let composer = composers.first {
+                composerEpoch = composer.epoch
+                composerBirth = composer.birth
+                composerDeath = composer.death
+            }
+        } catch {
+            print("⚠️ Could not fetch composer details: \(error)")
+        }
+        
         let newPiece = MusicPiece(
             title: apiPiece.title,
             composer: apiPiece.composerName,
             instrumentId: instrumentId,
-            isCustom: false
+            isCustom: false,
+            genre: apiPiece.genre,
+            subtitle: apiPiece.subtitle,
+            isPopular: apiPiece.popular == "1",
+            isRecommended: apiPiece.recommended == "1",
+            composerEpoch: composerEpoch,
+            composerBirth: composerBirth,
+            composerDeath: composerDeath
         )
         
         return add(newPiece)
